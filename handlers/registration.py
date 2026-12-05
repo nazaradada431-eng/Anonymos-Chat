@@ -7,7 +7,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import database as db
 from config import ADMIN_ID, SAFETY_NOTICE
-from handlers.menu_button import set_app_menu_button
+from handlers.menu_button import app_keyboard, use_default_menu_button
 
 router = Router()
 
@@ -23,7 +23,7 @@ async def cmd_start(message: Message, state: FSMContext, bot: Bot):
         await message.answer("Доступ к чату ограничен модератором.")
         return
     await db.upsert_user(message.from_user.id, message.from_user.username)
-    await set_app_menu_button(bot, message.chat.id)
+    await use_default_menu_button(bot, message.chat.id)
     user = await db.get_user(message.from_user.id)
 
     if user and user["gender"] and user["age"]:
@@ -31,7 +31,7 @@ async def cmd_start(message: Message, state: FSMContext, bot: Bot):
         await show_main_menu(message, bot)
         return
 
-    await message.answer(SAFETY_NOTICE)
+    await message.answer(SAFETY_NOTICE, reply_markup=app_keyboard(message.chat.id))
     await show_gender_selection(message, state)
 
 
@@ -74,9 +74,12 @@ async def process_age(message: Message, state: FSMContext, bot: Bot):
 
 
 async def show_main_menu(message: Message, bot: Bot):
+    await use_default_menu_button(bot, message.chat.id)
+    await message.answer(
+        "Главное меню. Нажми Open на клавиатуре под строкой ввода, чтобы открыть приложение.",
+        reply_markup=app_keyboard(message.chat.id),
+    )
     kb = InlineKeyboardBuilder()
     kb.button(text="🔍 Найти собеседника", callback_data="find_partner")
-    kb.adjust(1)
-    await set_app_menu_button(bot, message.chat.id)
-    await message.answer("Главное меню:", reply_markup=kb.as_markup())
+    await message.answer("Или начни поиск прямо здесь:", reply_markup=kb.as_markup())
 
