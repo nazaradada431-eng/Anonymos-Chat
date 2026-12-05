@@ -402,11 +402,48 @@
     <h1>Панель модератора</h1>
     <p>Активные чаты, жалобы и блокировки</p>
   </div>
-  <button class="btn admin-action" onclick="adminAction('admin_active_dialogs')"><span class="admin-action-icon">👥</span><span>Кто сейчас общается</span></button>
-  <button class="btn admin-action" onclick="adminAction('admin_pending_reports')"><span class="admin-action-icon">🚩</span><span>Новые жалобы</span></button>
-  <button class="btn admin-action" onclick="adminAction('admin_banned_users')"><span class="admin-action-icon">⛔</span><span>Список блокировок</span></button>
+  <button class="btn admin-action" onclick="openAdminSection('screen-admin-dialogs')"><span class="admin-action-icon">👥</span><span>Кто сейчас общается</span></button>
+  <button class="btn admin-action" onclick="openAdminSection('screen-admin-reports')"><span class="admin-action-icon">🚩</span><span>Новые жалобы</span></button>
+  <button class="btn admin-action" onclick="openAdminSection('screen-admin-bans')"><span class="admin-action-icon">⛔</span><span>Список блокировок</span></button>
   <div class="card"><p style="font-size:13px;line-height:1.5;margin:0">Списки придут в чат с ботом. Там можно открыть переписку, завершить диалог, заблокировать пользователя или снять блокировку.</p></div>
   <button class="btn secondary" onclick="goTo('screen-menu')">Обычное меню</button>
+</div>
+
+
+<div class="screen" id="screen-admin-dialogs">
+  <div class="hero">
+    <div class="admin-badge">🛡 Модерация</div>
+    <span class="emoji">👥</span>
+    <h1>Активные диалоги</h1>
+    <p>Посмотри, кто сейчас общается, открой переписку или заверши диалог.</p>
+  </div>
+  <div class="card"><p style="font-size:13px;line-height:1.5;margin:0">Результаты бот отправит в этот чат. Если диалогов нет, бот сообщит об этом.</p></div>
+  <button class="btn admin-action" onclick="adminAction('admin_active_dialogs')">🔄 Запросить список диалогов</button>
+  <button class="btn secondary" onclick="goTo('screen-admin')">← Назад в панель</button>
+</div>
+
+<div class="screen" id="screen-admin-reports">
+  <div class="hero">
+    <div class="admin-badge">🛡 Модерация</div>
+    <span class="emoji">🚩</span>
+    <h1>Новые жалобы</h1>
+    <p>Проверь причины, открой переписку или отметь жалобу рассмотренной.</p>
+  </div>
+  <div class="card"><p style="font-size:13px;line-height:1.5;margin:0">Результаты бот отправит в этот чат. Если новых жалоб нет, бот сообщит об этом.</p></div>
+  <button class="btn admin-action" onclick="adminAction('admin_pending_reports')">🔄 Запросить список жалоб</button>
+  <button class="btn secondary" onclick="goTo('screen-admin')">← Назад в панель</button>
+</div>
+
+<div class="screen" id="screen-admin-bans">
+  <div class="hero">
+    <div class="admin-badge">🛡 Модерация</div>
+    <span class="emoji">⛔</span>
+    <h1>Список блокировок</h1>
+    <p>Просмотри заблокированные аккаунты и при необходимости сними блокировку.</p>
+  </div>
+  <div class="card"><p style="font-size:13px;line-height:1.5;margin:0">Результаты бот отправит в этот чат. Если блокировок нет, бот сообщит об этом.</p></div>
+  <button class="btn admin-action" onclick="adminAction('admin_banned_users')">🔄 Запросить список блокировок</button>
+  <button class="btn secondary" onclick="goTo('screen-admin')">← Назад в панель</button>
 </div>
 
 <script>
@@ -467,6 +504,11 @@
   function adminAction(action) {
     if (!document.body.classList.contains('admin-mode')) return;
     sendData({ action });
+  }
+
+  function openAdminSection(screenId) {
+    if (!document.body.classList.contains('admin-mode')) return;
+    goTo(screenId);
   }
 
   function selectReportReason(el) {
