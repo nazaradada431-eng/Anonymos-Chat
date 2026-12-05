@@ -169,6 +169,73 @@ async def find_partner(exclude_user_id: int):
         return await cur.fetchone()
 
 
+async def enqueue_or_match(user_id: int, gender: str, age: int):
+    """Atomically queue a user or match them, avoiding simultaneous-search races."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("BEGIN IMMEDIATE")
+
+        cur = await db.execute(
+            "SELECT status, current_dialog_id FROM users WHERE user_id = ?",
+            (user_id,),
+        )
+        current = await cur.fetchone()
+        if current and current[0] == "in_chat" and current[1]:
+            await db.rollback()
+            return "in_chat", None, None
+
+        # Drop stale queue entries left behind by interrupted searches or bans.
+        await db.execute(
+            """DELETE FROM queue
+               WHERE user_id IN (
+                   SELECT user_id FROM users
+                   WHERE status != 'searching' OR current_dialog_id IS NOT NULL
+               ) OR user_id IN (SELECT user_id FROM bans)"""
+        )
+
+        cur = await db.execute(
+            """SELECT q.user_id
+               FROM queue q
+               JOIN users u ON u.user_id = q.user_id
+               LEFT JOIN bans b ON b.user_id = q.user_id
+               WHERE q.user_id != ? AND u.status = 'searching'
+                 AND u.current_dialog_id IS NULL AND b.user_id IS NULL
+               ORDER BY q.joined_at ASC, q.user_id ASC
+               LIMIT 1""",
+            (user_id,),
+        )
+        partner = await cur.fetchone()
+
+        if partner:
+            partner_id = partner[0]
+            cur = await db.execute(
+                "INSERT INTO dialogs (user1_id, user2_id) VALUES (?, ?)",
+                (user_id, partner_id),
+            )
+            dialog_id = cur.lastrowid
+            await db.execute("DELETE FROM queue WHERE user_id IN (?, ?)", (user_id, partner_id))
+            await db.execute(
+                "UPDATE users SET status = 'in_chat', current_dialog_id = ? WHERE user_id IN (?, ?)",
+                (dialog_id, user_id, partner_id),
+            )
+            await db.commit()
+            return "matched", partner_id, dialog_id
+
+        await db.execute(
+            """INSERT INTO queue (user_id, gender, age, joined_at)
+               VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+               ON CONFLICT(user_id) DO UPDATE SET
+                 gender = excluded.gender, age = excluded.age,
+                 joined_at = CURRENT_TIMESTAMP""",
+            (user_id, gender, age),
+        )
+        await db.execute(
+            "UPDATE users SET status = 'searching', current_dialog_id = NULL WHERE user_id = ?",
+            (user_id,),
+        )
+        await db.commit()
+        return "queued", None, None
+
+
 async def create_dialog(user1_id: int, user2_id: int) -> int:
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute(
