@@ -65,6 +65,9 @@ async def handle_webapp_data(message: Message, bot: Bot):
     elif action == "end_chat":
         await _end_chat(message, bot)
 
+    elif action == "find_new_partner":
+        await _find_new_partner(message, bot)
+
     elif action == "report_partner":
         reason = payload.get("reason")
         details = payload.get("details", "")
@@ -72,7 +75,10 @@ async def handle_webapp_data(message: Message, bot: Bot):
             await message.answer("Не получилось отправить жалобу. Проверь причину и попробуй ещё раз.")
             return
         if await record_report(user_id, reason, details, bot):
-            await message.answer("Жалоба отправлена модератору. Диалог завершён.")
+            await message.answer(
+                "Жалоба отправлена модератору. Диалог завершён.",
+                reply_markup=app_keyboard(user_id),
+            )
         else:
             await message.answer("Жалобу не удалось отправить: диалог уже завершён или жалоба уже отправлена.")
 
@@ -136,4 +142,33 @@ async def _end_chat(message: Message, bot: Bot):
     await bot.send_message(
         partner_id, "Собеседник завершил диалог.", reply_markup=app_keyboard(partner_id)
     )
+
+
+async def _find_new_partner(message: Message, bot: Bot):
+    user_id = message.from_user.id
+    user = await db.get_user(user_id)
+
+    if user and user["status"] == "in_chat" and user["current_dialog_id"]:
+        dialog = await db.get_dialog(user["current_dialog_id"])
+        if dialog and dialog["is_active"] and user_id in (dialog["user1_id"], dialog["user2_id"]):
+            old_partner_id = (
+                dialog["user2_id"] if dialog["user1_id"] == user_id else dialog["user1_id"]
+            )
+            await db.end_dialog(dialog["dialog_id"])
+            for participant_id in (user_id, old_partner_id):
+                await db.set_status(participant_id, "registered")
+                await db.set_current_dialog(participant_id, None)
+            try:
+                await bot.send_message(
+                    old_partner_id,
+                    "Собеседник завершил диалог и ищет нового собеседника.",
+                    reply_markup=app_keyboard(old_partner_id),
+                )
+            except Exception:
+                pass
+        else:
+            await db.set_status(user_id, "registered")
+            await db.set_current_dialog(user_id, None)
+
+    await _find_partner(message, bot)
 
