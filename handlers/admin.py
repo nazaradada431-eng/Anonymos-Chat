@@ -48,7 +48,7 @@ async def _send_admin_menu(chat_id: int, bot: Bot):
     )
 
 
-@router.message(F.text == "🛡 Открыть админ-панель")
+@router.message(F.text == "🟥 🛡 Открыть админ-панель")
 async def open_admin_panel(message: Message, bot: Bot):
     if message.from_user.id != ADMIN_ID:
         await message.answer("Эта кнопка доступна только администратору.")
