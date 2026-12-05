@@ -18,9 +18,9 @@ async def show_my_id(message: Message):
     role = "администратор" if user_id == ADMIN_ID else "пользователь"
     access = "есть" if is_app_allowed(user_id) else "нет"
     await message.answer(
-        f"Твой Telegram ID: {user_id}\
-Статус: {role}\
-Доступ к приложению: {access}."
+        f"Твой Telegram ID: {user_id}\n"
+        f"Статус: {role}\n"
+        f"Доступ к приложению: {access}."
     )
 
 
