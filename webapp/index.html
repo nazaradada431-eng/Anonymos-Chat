@@ -238,7 +238,7 @@
   <div class="hero">
     <span class="emoji">🔒</span>
     <h1>Нет доступа</h1>
-    <p>Это приложение доступно только аккаунтам из списка разрешённых ID.</p>
+    <p>Открой приложение из Telegram, чтобы продолжить.</p>
   </div>
 </div>
 
@@ -689,11 +689,11 @@
 
   // Если бот открыл Web App с параметром (например ?screen=found), сразу покажем нужный экран
   const telegramUserId = Number(tg.initDataUnsafe?.user?.id);
-  if (!tg.initData || !telegramUserId || params.get('mode') !== 'admin') {
+  if (!tg.initData || !telegramUserId) {
     goTo('screen-access-denied');
   } else {
-    // This only selects the moderator interface. Every API request separately
-    // validates signed initData and checks ADMIN_ID before returning data.
+    // The interface itself has no access-list gate. Every moderation API
+    // request validates signed initData and enforces ADMIN_ID server-side.
     document.body.classList.add('admin-mode');
     goTo('screen-admin');
   }
