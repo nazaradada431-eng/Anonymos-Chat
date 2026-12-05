@@ -40,7 +40,7 @@ def _admin_menu_keyboard():
     return kb.as_markup()
 
 
-async def _send_admin_menu(chat_id: int, bot: Bot):
+async def send_admin_menu(chat_id: int, bot: Bot):
     await bot.send_message(
         chat_id,
         "🛡 МЕНЮ МОДЕРАЦИИ\nВыбери раздел:",
@@ -53,7 +53,7 @@ async def open_admin_panel(message: Message, bot: Bot):
     if message.from_user.id != ADMIN_ID:
         await message.answer("Эта кнопка доступна только администратору.")
         return
-    await _send_admin_menu(message.chat.id, bot)
+    await send_admin_menu(message.chat.id, bot)
 
 
 @router.callback_query(F.data == "admin_menu_home")
@@ -62,7 +62,7 @@ async def admin_menu_home(callback: CallbackQuery, bot: Bot):
         await callback.answer("Недоступно.", show_alert=True)
         return
     await callback.answer()
-    await _send_admin_menu(callback.message.chat.id, bot)
+    await send_admin_menu(callback.message.chat.id, bot)
 
 
 async def _dispatch_menu_action(callback: CallbackQuery, bot: Bot, action: str):
