@@ -8,7 +8,6 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import database as db
 from config import ADMIN_ID
-from handlers.menu_button import set_app_menu_button
 
 router = Router()
 
@@ -109,7 +108,6 @@ async def record_report(reporter_id: int, reason: str, details: str, bot: Bot) -
     for uid in (reporter_id, reported_user_id):
         await db.set_status(uid, "registered")
         await db.set_current_dialog(uid, None)
-        await set_app_menu_button(bot, uid, "menu")
     try:
         await bot.send_message(reported_user_id, "Диалог завершён.")
     except Exception:
