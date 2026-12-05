@@ -7,8 +7,7 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from config import BOT_TOKEN
 from database import init_db
 from handlers import registration, search, chat, moderation, reporting, admin, webapp
-from handlers.menu_button import set_app_menu_button, set_default_app_menu_button
-from config import ADMIN_ID
+from handlers.menu_button import set_default_menu_button
 
 
 async def main():
@@ -17,8 +16,7 @@ async def main():
     await init_db()
 
     bot = Bot(token=BOT_TOKEN)
-    await set_default_app_menu_button(bot)
-    await set_app_menu_button(bot, ADMIN_ID)
+    await set_default_menu_button(bot)
     dp = Dispatcher(storage=MemoryStorage())
 
     # Порядок важен: webapp (F.web_app_data) и callback-роутеры — раньше,
