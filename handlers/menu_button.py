@@ -45,10 +45,7 @@ def app_keyboard(chat_id: int, screen: str = "menu") -> ReplyKeyboardMarkup:
     rows = []
     if chat_id == ADMIN_ID:
         rows.append([
-            KeyboardButton(
-                text="🛡 Открыть админ-панель",
-                web_app=WebAppInfo(url=app_url(chat_id, "admin")),
-            )
+            KeyboardButton(text="🛡 Открыть админ-панель")
         ])
     rows.extend([[actions[0]], [actions[1], actions[3]], [actions[2], actions[4]]])
     return ReplyKeyboardMarkup(
