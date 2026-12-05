@@ -8,6 +8,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import database as db
 from config import ADMIN_ID
+from handlers.menu_button import app_keyboard
 
 router = Router()
 
@@ -109,7 +110,11 @@ async def record_report(reporter_id: int, reason: str, details: str, bot: Bot) -
         await db.set_status(uid, "registered")
         await db.set_current_dialog(uid, None)
     try:
-        await bot.send_message(reported_user_id, "Диалог завершён.")
+        await bot.send_message(
+            reported_user_id,
+            "Диалог завершён.",
+            reply_markup=app_keyboard(reported_user_id),
+        )
     except Exception:
         logging.exception("Could not notify reported user that the dialog ended")
 
