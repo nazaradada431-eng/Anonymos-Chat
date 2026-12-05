@@ -9,7 +9,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import database as db
 from config import ADMIN_ID
-from handlers.menu_button import app_keyboard
+from handlers.menu_button import BTN_REPORT, app_keyboard
 from handlers.user_links import profile_link
 
 router = Router()
@@ -163,6 +163,21 @@ async def _finish_report(reporter_id: int, state: FSMContext, bot: Bot, response
         await response.answer("Жалоба отправлена модератору. Диалог завершён.")
     else:
         await response.answer("Не получилось отправить жалобу: диалог уже завершён или жалоба уже отправлена.")
+
+
+@router.message(F.text == BTN_REPORT)
+async def begin_report_from_menu(message: Message):
+    if not await _active_dialog(message.from_user.id):
+        await message.answer(
+            "Сейчас нет активного диалога для жалобы.",
+            reply_markup=app_keyboard(message.from_user.id),
+        )
+        return
+    await message.answer(
+        "Модератор увидит переписку и Telegram ID участников. Выбери причину жалобы. "
+        "После отправки текущий диалог завершится.",
+        reply_markup=_reasons_keyboard(),
+    )
 
 
 @router.message(ReportFlow.awaiting_details, F.text)
