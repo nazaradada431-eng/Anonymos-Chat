@@ -1,6 +1,7 @@
 from aiogram import Router, F, Bot
 from aiogram.types import CallbackQuery
 from aiogram.filters import Command
+from handlers.user_links import profile_link
 
 import database as db
 from config import ADMIN_ID
@@ -44,8 +45,8 @@ async def review_dialog(callback: CallbackQuery, bot: Bot):
         age = u["age"] if u and u["age"] else "?"
         return f"{name} ({gender}, {age} лет)"
 
-    u1_label = _fmt(user1, dialog["user1_id"])
-    u2_label = _fmt(user2, dialog["user2_id"])
+    u1_label = f"{_fmt(user1, dialog['user1_id'])} · {profile_link(dialog['user1_id'], user1['username'] if user1 else None)}"
+    u2_label = f"{_fmt(user2, dialog['user2_id'])} · {profile_link(dialog['user2_id'], user2['username'] if user2 else None)}"
     u1_name = f"@{user1['username']}" if user1 and user1["username"] else str(dialog["user1_id"])
     u2_name = f"@{user2['username']}" if user2 and user2["username"] else str(dialog["user2_id"])
 
@@ -57,7 +58,7 @@ async def review_dialog(callback: CallbackQuery, bot: Bot):
         f"{'🟢 Активен' if dialog['is_active'] else '🔴 Завершён'}\n"
         f"———"
     )
-    await callback.message.answer(header)
+    await callback.message.answer(header, parse_mode="HTML")
 
     messages = await db.get_dialog_messages(dialog_id)
     for msg in messages:
