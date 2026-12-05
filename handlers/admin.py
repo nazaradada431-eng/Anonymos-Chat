@@ -1,10 +1,12 @@
 from aiogram import F, Bot, Router
 from aiogram.types import CallbackQuery, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
+from html import escape
 
 import database as db
 from config import ADMIN_ID
 from handlers.reporting import REPORT_REASONS
+from handlers.user_links import profile_link
 
 router = Router()
 
@@ -36,8 +38,8 @@ async def send_active_dialogs(chat_id: int, bot: Bot):
 
     await bot.send_message(chat_id, f"🟥 Активных диалогов в списке: {len(dialogs)} (показаны последние 12).")
     for dialog in dialogs:
-        first = _name(dialog["user1_username"], dialog["user1_id"])
-        second = _name(dialog["user2_username"], dialog["user2_id"])
+        first = profile_link(dialog["user1_id"], dialog["user1_username"])
+        second = profile_link(dialog["user2_id"], dialog["user2_username"])
         text = (
             f"Диалог #{dialog['dialog_id']}\n"
             f"{first} · ID {dialog['user1_id']} · {dialog['user1_age'] or '?'} лет\n"
@@ -45,7 +47,7 @@ async def send_active_dialogs(chat_id: int, bot: Bot):
             f"Сообщений: {dialog['message_count']}\n"
             f"Начат: {dialog['started_at']}"
         )
-        await bot.send_message(chat_id, text, reply_markup=_dialog_keyboard(dialog))
+        await bot.send_message(chat_id, text, reply_markup=_dialog_keyboard(dialog), parse_mode="HTML")
 
 
 async def send_all_dialogs(chat_id: int, bot: Bot):
@@ -61,8 +63,8 @@ async def send_all_dialogs(chat_id: int, bot: Bot):
         "Показаны последние 50; можно открыть историю каждого.",
     )
     for dialog in dialogs:
-        first = _name(dialog["user1_username"], dialog["user1_id"])
-        second = _name(dialog["user2_username"], dialog["user2_id"])
+        first = profile_link(dialog["user1_id"], dialog["user1_username"])
+        second = profile_link(dialog["user2_id"], dialog["user2_username"])
         status = "🟢 Активен" if dialog["is_active"] else "⚫ Завершён"
         ended = f"\nЗавершён: {dialog['ended_at']}" if dialog["ended_at"] else ""
         text = (
@@ -72,7 +74,7 @@ async def send_all_dialogs(chat_id: int, bot: Bot):
             f"Сообщений: {dialog['message_count']}\n"
             f"Начат: {dialog['started_at']}{ended}"
         )
-        await bot.send_message(chat_id, text, reply_markup=_dialog_keyboard(dialog))
+        await bot.send_message(chat_id, text, reply_markup=_dialog_keyboard(dialog), parse_mode="HTML")
 
 
 async def send_pending_reports(chat_id: int, bot: Bot):
@@ -92,15 +94,15 @@ async def send_pending_reports(chat_id: int, bot: Bot):
         )
         kb.adjust(1)
         reason = REPORT_REASONS.get(report["reason"], report["reason"])
-        details = (report["details"] or "не указаны")[:700]
+        details = escape((report["details"] or "не указаны")[:700])
         text = (
             f"Жалоба #{report['report_id']} · {report['created_at']}\n"
             f"Причина: {reason}\n"
-            f"От: {_name(report['reporter_username'], report['reporter_id'])} · ID {report['reporter_id']}\n"
-            f"На: {_name(report['reported_username'], report['reported_user_id'])} · ID {report['reported_user_id']}\n"
+            f"От: {profile_link(report['reporter_id'], report['reporter_username'])} · ID {report['reporter_id']}\n"
+            f"На: {profile_link(report['reported_user_id'], report['reported_username'])} · ID {report['reported_user_id']}\n"
             f"Подробности: {details}"
         )
-        await bot.send_message(chat_id, text, reply_markup=kb.as_markup())
+        await bot.send_message(chat_id, text, reply_markup=kb.as_markup(), parse_mode="HTML")
 
 
 async def send_banned_users(chat_id: int, bot: Bot):
@@ -115,9 +117,10 @@ async def send_banned_users(chat_id: int, bot: Bot):
         kb.button(text="↩️ Снять блокировку", callback_data=f"admin_unban_{user['user_id']}")
         await bot.send_message(
             chat_id,
-            f"{_name(user['username'], user['user_id'])} · ID {user['user_id']}\n"
-            f"Причина: {user['reason']}\nДата: {user['banned_at']}",
+            f"{profile_link(user['user_id'], user['username'])} · ID {user['user_id']}\n"
+            f"Причина: {escape(user['reason'])}\nДата: {user['banned_at']}",
             reply_markup=kb.as_markup(),
+            parse_mode="HTML",
         )
 
 
