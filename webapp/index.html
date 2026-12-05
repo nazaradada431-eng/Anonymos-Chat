@@ -278,7 +278,30 @@
     <p><span class="pulse-dot"></span>Переходи в чат и пиши что угодно — текст, фото, видео, кружочки</p>
   </div>
   <button class="btn" onclick="openChat()">Перейти в чат</button>
+  <button class="btn secondary" onclick="goTo('screen-report')">🛡 Пожаловаться</button>
   <button class="btn danger" onclick="endChat()">Завершить диалог</button>
+  <button class="btn secondary" onclick="findNewPartner()">🔄 Найти нового собеседника</button>
+</div>
+
+<div class="screen" id="screen-report">
+  <div class="hero">
+    <span class="emoji">🛡️</span>
+    <h1>Пожаловаться</h1>
+    <p>Выбери причину. После отправки диалог завершится.</p>
+  </div>
+  <select id="report-reason" class="input" style="width:100%;margin-top:16px;padding:14px;border-radius:12px;background:var(--card);color:var(--text);border:1px solid rgba(128,128,128,.3)">
+    <option value="">Выбери причину</option>
+    <option value="harassment">Оскорбления или травля</option>
+    <option value="spam">Спам или реклама</option>
+    <option value="inappropriate">Неприемлемые материалы</option>
+    <option value="personal_data">Просьба о личных данных или обман</option>
+    <option value="underage">Проблема с возрастом</option>
+    <option value="other">Другая причина</option>
+  </select>
+  <label for="report-details" style="margin-top:14px;color:var(--muted)">Подробности (необязательно)</label>
+  <textarea id="report-details" maxlength="700" placeholder="Коротко опиши ситуацию" style="width:100%;min-height:100px;margin-top:8px;padding:14px;border-radius:12px;background:var(--card);color:var(--text)"></textarea>
+  <button class="btn danger" onclick="submitReport()">Отправить жалобу</button>
+  <button class="btn secondary" onclick="goTo('screen-found')">Назад</button>
 </div>
 
 <!-- Экран 7: профиль -->
@@ -346,6 +369,21 @@
   function endChat() {
     sendData({ action: 'end_chat' });
     goTo('screen-menu');
+  }
+
+  function findNewPartner() {
+    goTo('screen-search');
+    sendData({ action: 'find_new_partner' });
+  }
+
+  function submitReport() {
+    const reason = document.getElementById('report-reason').value;
+    const details = document.getElementById('report-details').value.trim().slice(0, 700);
+    if (!reason) {
+      tg.showAlert('Сначала выбери причину жалобы.');
+      return;
+    }
+    sendData({ action: 'report_partner', reason, details });
   }
 
   function adminAction(action) {
