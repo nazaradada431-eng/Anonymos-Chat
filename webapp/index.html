@@ -218,6 +218,7 @@
     <p>Активные чаты, жалобы и блокировки</p>
   </div>
   <button class="btn admin-action" onclick="openAdminSection('screen-admin-dialogs')"><span class="admin-action-icon">👥</span><span>Кто сейчас общается</span></button>
+  <button class="btn admin-action" onclick="openAdminSection('screen-admin-all-dialogs')"><span class="admin-action-icon">🗂</span><span>Все диалоги</span></button>
   <button class="btn admin-action" onclick="openAdminSection('screen-admin-reports')"><span class="admin-action-icon">🚩</span><span>Новые жалобы</span></button>
   <button class="btn admin-action" onclick="openAdminSection('screen-admin-bans')"><span class="admin-action-icon">⛔</span><span>Список блокировок</span></button>
   <div class="card"><p style="font-size:13px;line-height:1.5;margin:0">Списки и переписки бот пришлёт в этот чат. Там же можно открыть историю, завершить диалог, заблокировать или разблокировать пользователя.</p></div>
@@ -233,6 +234,18 @@
   </div>
   <div class="card"><p style="font-size:13px;line-height:1.5;margin:0">Результаты бот отправит в этот чат. Если диалогов нет, бот сообщит об этом.</p></div>
   <button class="btn admin-action" onclick="adminAction('admin_active_dialogs')">🔄 Запросить список диалогов</button>
+  <button class="btn secondary" onclick="goTo('screen-admin')">← Назад в панель</button>
+</div>
+
+<div class="screen" id="screen-admin-all-dialogs">
+  <div class="hero">
+    <div class="admin-badge">🛡 Модерация</div>
+    <span class="emoji">🗂</span>
+    <h1>Все диалоги</h1>
+    <p>История активных и завершённых переписок с профилями участников.</p>
+  </div>
+  <div class="card"><p style="font-size:13px;line-height:1.5;margin:0">Бот пришлёт последние 50 диалогов в этот чат. Если диалогов пока нет, он сообщит об этом.</p></div>
+  <button class="btn admin-action" onclick="adminAction('admin_all_dialogs')">🔄 Загрузить все диалоги</button>
   <button class="btn secondary" onclick="goTo('screen-admin')">← Назад в панель</button>
 </div>
 
