@@ -22,7 +22,8 @@ def _dialog_keyboard(dialog):
         (dialog["user2_id"], dialog["user2_username"]),
     ):
         kb.button(text=f"🚫 Забанить {_name(username, uid)}", callback_data=f"admin_ban_{uid}")
-    kb.button(text="⏹ Завершить диалог", callback_data=f"admin_end_{dialog_id}")
+    if dialog["is_active"]:
+        kb.button(text="⏹ Завершить диалог", callback_data=f"admin_end_{dialog_id}")
     kb.adjust(1)
     return kb.as_markup()
 
@@ -43,6 +44,33 @@ async def send_active_dialogs(chat_id: int, bot: Bot):
             f"{second} · ID {dialog['user2_id']} · {dialog['user2_age'] or '?'} лет\n"
             f"Сообщений: {dialog['message_count']}\n"
             f"Начат: {dialog['started_at']}"
+        )
+        await bot.send_message(chat_id, text, reply_markup=_dialog_keyboard(dialog))
+
+
+async def send_all_dialogs(chat_id: int, bot: Bot):
+    dialogs = await db.get_all_dialogs(limit=50)
+    if not dialogs:
+        await bot.send_message(chat_id, "Диалогов пока нет.")
+        return
+
+    active_count = sum(bool(dialog["is_active"]) for dialog in dialogs)
+    await bot.send_message(
+        chat_id,
+        f"🗂 Последние диалоги: {len(dialogs)} (в списке активных: {active_count}). "
+        "Показаны последние 50; можно открыть историю каждого.",
+    )
+    for dialog in dialogs:
+        first = _name(dialog["user1_username"], dialog["user1_id"])
+        second = _name(dialog["user2_username"], dialog["user2_id"])
+        status = "🟢 Активен" if dialog["is_active"] else "⚫ Завершён"
+        ended = f"\nЗавершён: {dialog['ended_at']}" if dialog["ended_at"] else ""
+        text = (
+            f"Диалог #{dialog['dialog_id']} · {status}\n"
+            f"{first} · ID {dialog['user1_id']} · {dialog['user1_age'] or '?'} лет\n"
+            f"{second} · ID {dialog['user2_id']} · {dialog['user2_age'] or '?'} лет\n"
+            f"Сообщений: {dialog['message_count']}\n"
+            f"Начат: {dialog['started_at']}{ended}"
         )
         await bot.send_message(chat_id, text, reply_markup=_dialog_keyboard(dialog))
 
@@ -96,6 +124,7 @@ async def send_banned_users(chat_id: int, bot: Bot):
 async def handle_admin_action(action: str, message: Message, bot: Bot):
     actions = {
         "admin_active_dialogs": send_active_dialogs,
+        "admin_all_dialogs": send_all_dialogs,
         "admin_pending_reports": send_pending_reports,
         "admin_banned_users": send_banned_users,
     }
