@@ -8,6 +8,7 @@ from config import BOT_TOKEN
 from database import init_db
 from handlers import registration, search, chat, moderation, reporting, admin, webapp
 from handlers.menu_button import set_default_menu_button
+from api import start_api_server
 
 
 async def main():
@@ -17,6 +18,7 @@ async def main():
 
     bot = Bot(token=BOT_TOKEN)
     await set_default_menu_button(bot)
+    api_runner = await start_api_server(bot)
     dp = Dispatcher(storage=MemoryStorage())
 
     # Порядок важен: webapp (F.web_app_data) и callback-роутеры — раньше,
@@ -30,7 +32,11 @@ async def main():
     dp.include_router(webapp.router)
     dp.include_router(chat.router)
 
-    await dp.start_polling(bot)
+    try:
+        await dp.start_polling(bot)
+    finally:
+        await api_runner.cleanup()
+        await bot.session.close()
 
 
 if __name__ == "__main__":
