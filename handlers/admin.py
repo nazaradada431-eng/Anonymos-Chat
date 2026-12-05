@@ -30,13 +30,82 @@ def _dialog_keyboard(dialog):
     return kb.as_markup()
 
 
+def _admin_menu_keyboard():
+    kb = InlineKeyboardBuilder()
+    kb.button(text="🟢 Активные диалоги", callback_data="admin_menu_active")
+    kb.button(text="🗂 Все диалоги", callback_data="admin_menu_all")
+    kb.button(text="🚩 Жалобы", callback_data="admin_menu_reports")
+    kb.button(text="⛔ Блокировки", callback_data="admin_menu_bans")
+    kb.adjust(1)
+    return kb.as_markup()
+
+
+async def _send_admin_menu(chat_id: int, bot: Bot):
+    await bot.send_message(
+        chat_id,
+        "🛡 МЕНЮ МОДЕРАЦИИ\nВыбери раздел:",
+        reply_markup=_admin_menu_keyboard(),
+    )
+
+
+@router.message(F.text == "🛡 Открыть админ-панель")
+async def open_admin_panel(message: Message):
+    if message.from_user.id != ADMIN_ID:
+        await message.answer("Эта кнопка доступна только администратору.")
+        return
+    await _send_admin_menu(message.chat.id, message.bot)
+
+
+@router.callback_query(F.data == "admin_menu_home")
+async def admin_menu_home(callback: CallbackQuery):
+    if callback.from_user.id != ADMIN_ID:
+        await callback.answer("Недоступно.", show_alert=True)
+        return
+    await callback.answer()
+    await _send_admin_menu(callback.message.chat.id, callback.bot)
+
+
+async def _dispatch_menu_action(callback: CallbackQuery, bot: Bot, action: str):
+    if callback.from_user.id != ADMIN_ID:
+        await callback.answer("Недоступно.", show_alert=True)
+        return
+    handlers = {
+        "active": send_active_dialogs,
+        "all": send_all_dialogs,
+        "reports": send_pending_reports,
+        "bans": send_banned_users,
+    }
+    await callback.answer()
+    await handlers[action](callback.message.chat.id, bot)
+
+
+@router.callback_query(F.data == "admin_menu_active")
+async def admin_menu_active(callback: CallbackQuery, bot: Bot):
+    await _dispatch_menu_action(callback, bot, "active")
+
+
+@router.callback_query(F.data == "admin_menu_all")
+async def admin_menu_all(callback: CallbackQuery, bot: Bot):
+    await _dispatch_menu_action(callback, bot, "all")
+
+
+@router.callback_query(F.data == "admin_menu_reports")
+async def admin_menu_reports(callback: CallbackQuery, bot: Bot):
+    await _dispatch_menu_action(callback, bot, "reports")
+
+
+@router.callback_query(F.data == "admin_menu_bans")
+async def admin_menu_bans(callback: CallbackQuery, bot: Bot):
+    await _dispatch_menu_action(callback, bot, "bans")
+
+
 async def send_active_dialogs(chat_id: int, bot: Bot):
     dialogs = await db.get_active_dialogs()
     if not dialogs:
         await bot.send_message(chat_id, "Сейчас активных диалогов нет.")
         return
 
-    await bot.send_message(chat_id, f"🟥 Активных диалогов в списке: {len(dialogs)} (показаны последние 12).")
+    await bot.send_message(chat_id, f"🟥 Активных диалогов в списке: {len(dialogs)} (показаны последние 12).", reply_markup=_admin_menu_keyboard())
     for dialog in dialogs:
         first = profile_link(dialog["user1_id"], dialog["user1_username"])
         second = profile_link(dialog["user2_id"], dialog["user2_username"])
@@ -61,6 +130,7 @@ async def send_all_dialogs(chat_id: int, bot: Bot):
         chat_id,
         f"🗂 Последние диалоги: {len(dialogs)} (в списке активных: {active_count}). "
         "Показаны последние 50; можно открыть историю каждого.",
+        reply_markup=_admin_menu_keyboard(),
     )
     for dialog in dialogs:
         first = profile_link(dialog["user1_id"], dialog["user1_username"])
@@ -83,7 +153,7 @@ async def send_pending_reports(chat_id: int, bot: Bot):
         await bot.send_message(chat_id, "Новых жалоб нет.")
         return
 
-    await bot.send_message(chat_id, f"🛡 Жалобы на рассмотрение: {len(reports)}.")
+    await bot.send_message(chat_id, f"🛡 Жалобы на рассмотрение: {len(reports)}.", reply_markup=_admin_menu_keyboard())
     for report in reports:
         kb = InlineKeyboardBuilder()
         kb.button(text=f"📂 Открыть диалог #{report['dialog_id']}", callback_data=f"review_{report['dialog_id']}")
@@ -111,7 +181,7 @@ async def send_banned_users(chat_id: int, bot: Bot):
         await bot.send_message(chat_id, "Заблокированных пользователей нет.")
         return
 
-    await bot.send_message(chat_id, f"🚫 Заблокированные пользователи: {len(users)}.")
+    await bot.send_message(chat_id, f"🚫 Заблокированные пользователи: {len(users)}.", reply_markup=_admin_menu_keyboard())
     for user in users:
         kb = InlineKeyboardBuilder()
         kb.button(text="↩️ Снять блокировку", callback_data=f"admin_unban_{user['user_id']}")
