@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Анонимный чат</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #181b22;
+    --accent: #6c8cff;
+    --accent-2: #8f6cff;
+    --text: #f2f3f5;
+    --muted: #9aa0ae;
+    --danger: #ff5c5c;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f5f6fa;
+      --card: #ffffff;
+      --text: #15171c;
+      --muted: #6b7280;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .screen {
+    display: none;
+    flex-direction: column;
+    min-height: 100vh;
+    padding: 20px 16px;
+    animation: fadeIn .25s ease;
+  }
+  .screen.active { display: flex; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px);} to { opacity: 1; transform: translateY(0);} }
+
+  .hero {
+    text-align: center;
+    margin: 24px 0 8px;
+  }
+  .hero .emoji { font-size: 48px; }
+  .hero h1 { font-size: 22px; margin: 10px 0 4px; }
+  .hero p { color: var(--muted); font-size: 14px; margin: 0; }
+
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 18px;
+    margin-top: 16px;
+    box-shadow: 0 2px 10px rgba(0,0,0,.08);
+  }
+
+  .option-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .option {
+    background: var(--card);
+    border: 2px solid transparent;
+    border-radius: 14px;
+    padding: 18px 10px;
+    text-align: center;
+    font-size: 15px;
+    color: var(--text);
+    cursor: pointer;
+    transition: border-color .15s, transform .1s;
+  }
+  .option.selected {
+    border-color: var(--accent);
+    background: linear-gradient(135deg, rgba(108,140,255,.15), rgba(143,108,255,.15));
+  }
+  .option:active { transform: scale(.97); }
+  .option .big { font-size: 26px; display: block; margin-bottom: 6px; }
+
+  input[type="number"] {
+    width: 100%;
+    padding: 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(128,128,128,.3);
+    background: var(--card);
+    color: var(--text);
+    font-size: 16px;
+    margin-top: 14px;
+  }
+
+  .btn {
+    width: 100%;
+    padding: 15px;
+    border: none;
+    border-radius: 14px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #fff;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    margin-top: 18px;
+    cursor: pointer;
+  }
+  .btn:disabled { opacity: .4; }
+  .btn.secondary {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid rgba(128,128,128,.3);
+  }
+  .btn.danger {
+    background: var(--danger);
+  }
+
+  .spinner {
+    width: 54px; height: 54px;
+    margin: 30px auto;
+    border-radius: 50%;
+    border: 4px solid rgba(128,128,128,.2);
+    border-top-color: var(--accent);
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .profile-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(128,128,128,.15);
+    font-size: 15px;
+  }
+  .profile-row:last-child { border-bottom: none; }
+  .profile-row span:first-child { color: var(--muted); }
+
+  .footer-note {
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: auto;
+    padding-top: 20px;
+  }
+
+  .pulse-dot {
+    display:inline-block; width:8px; height:8px; border-radius:50%;
+    background: #35d07f; margin-right:6px;
+    animation: pulse 1.3s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+</style>
+</head>
+<body>
+
+<!-- Экран 1: дисклеймер -->
+<div class="screen active" id="screen-disclaimer">
+  <div class="hero">
+    <span class="emoji">🎭</span>
+    <h1>Анонимный чат</h1>
+    <p>Общайся с кем-то новым без лишних данных</p>
+  </div>
+  <div class="card">
+    <p style="font-size:14px; line-height:1.5; margin:0;">
+      ⚠️ <b>Важно:</b> в целях безопасности и соблюдения правил переписки в этом боте
+      могут проверяться модератором. Используя бота, вы соглашаетесь с этим условием.
+    </p>
+  </div>
+  <button class="btn" onclick="acceptDisclaimer()">Согласен, продолжить</button>
+</div>
+
+<!-- Экран 2: выбор пола -->
+<div class="screen" id="screen-gender">
+  <div class="hero">
+    <h1>Укажи свой пол</h1>
+  </div>
+  <div class="option-grid">
+    <div class="option" data-value="male" onclick="selectGender(this)">
+      <span class="big">👨</span>Мужской
+    </div>
+    <div class="option" data-value="female" onclick="selectGender(this)">
+      <span class="big">👩</span>Женский
+    </div>
+  </div>
+  <button class="btn" id="gender-next" disabled onclick="goTo('screen-age')">Далее</button>
+</div>
+
+<!-- Экран 3: возраст -->
+<div class="screen" id="screen-age">
+  <div class="hero">
+    <h1>Сколько тебе лет?</h1>
+  </div>
+  <input type="number" id="age-input" placeholder="Например: 21" min="13" max="99" oninput="validateAge()">
+  <button class="btn" id="age-next" disabled onclick="finishRegistration()">Завершить регистрацию</button>
+</div>
+
+<!-- Экран 4: главное меню -->
+<div class="screen" id="screen-menu">
+  <div class="hero">
+    <span class="emoji">💬</span>
+    <h1>Привет!</h1>
+    <p>Готов пообщаться с новым собеседником?</p>
+  </div>
+  <button class="btn" onclick="findPartner()">🔍 Найти собеседника</button>
+  <button class="btn secondary" onclick="goTo('screen-profile')">👤 Мой профиль</button>
+  <div class="footer-note">Все переписки анонимны для собеседников и могут проверяться модератором</div>
+</div>
+
+<!-- Экран 5: поиск -->
+<div class="screen" id="screen-search">
+  <div class="hero">
+    <h1>Ищем собеседника…</h1>
+    <p>Это может занять немного времени</p>
+  </div>
+  <div class="spinner"></div>
+  <button class="btn danger" onclick="cancelSearch()">Отменить поиск</button>
+</div>
+
+<!-- Экран 6: найден собеседник -->
+<div class="screen" id="screen-found">
+  <div class="hero">
+    <span class="emoji">✅</span>
+    <h1>Собеседник найден!</h1>
+    <p><span class="pulse-dot"></span>Переходи в чат и пиши что угодно — текст, фото, видео, кружочки</p>
+  </div>
+  <button class="btn" onclick="openChat()">Перейти в чат</button>
+  <button class="btn danger" onclick="endChat()">Завершить диалог</button>
+</div>
+
+<!-- Экран 7: профиль -->
+<div class="screen" id="screen-profile">
+  <div class="hero">
+    <span class="emoji">👤</span>
+    <h1>Мой профиль</h1>
+  </div>
+  <div class="card" id="profile-data">
+    <div class="profile-row"><span>Пол</span><span id="p-gender">—</span></div>
+    <div class="profile-row"><span>Возраст</span><span id="p-age">—</span></div>
+  </div>
+  <button class="btn secondary" onclick="goTo('screen-menu')">Назад</button>
+</div>
+
+<script>
+  const tg = window.Telegram.WebApp;
+  tg.ready();
+  tg.expand();
+
+  let regData = { gender: null, age: null };
+
+  function goTo(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function acceptDisclaimer() {
+    sendData({ action: 'accept_disclaimer' });
+    goTo('screen-gender');
+  }
+
+  function selectGender(el) {
+    document.querySelectorAll('#screen-gender .option').forEach(o => o.classList.remove('selected'));
+    el.classList.add('selected');
+    regData.gender = el.dataset.value;
+    document.getElementById('gender-next').disabled = false;
+  }
+
+  function validateAge() {
+    const val = parseInt(document.getElementById('age-input').value, 10);
+    const ok = val >= 13 && val <= 99;
+    document.getElementById('age-next').disabled = !ok;
+    if (ok) regData.age = val;
+  }
+
+  function finishRegistration() {
+    sendData({ action: 'register', gender: regData.gender, age: regData.age });
+    document.getElementById('p-gender').textContent = regData.gender === 'male' ? 'Мужской' : 'Женский';
+    document.getElementById('p-age').textContent = regData.age;
+    goTo('screen-menu');
+  }
+
+  function findPartner() {
+    sendData({ action: 'find_partner' });
+    goTo('screen-search');
+  }
+
+  function cancelSearch() {
+    sendData({ action: 'cancel_search' });
+    goTo('screen-menu');
+  }
+
+  function openChat() {
+    // Закрываем Web App — пользователь возвращается в обычный чат с ботом,
+    // где и происходит сама переписка (Web App не предназначен для relay сообщений)
+    tg.close();
+  }
+
+  function endChat() {
+    sendData({ action: 'end_chat' });
+    goTo('screen-menu');
+  }
+
+  // Вызывается ботом (через initData / внешний сигнал) когда собеседник найден.
+  // В реальной интеграции бот присылает новое открытие Web App с параметром start_param
+  // либо просто сообщение с кнопкой — см. комментарий в handlers/webapp.py
+  function onPartnerFound() {
+    goTo('screen-found');
+  }
+
+  function sendData(payload) {
+    tg.sendData(JSON.stringify(payload));
+  }
+
+  // Если бот открыл Web App с параметром (например ?screen=found), сразу покажем нужный экран
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('screen') === 'found') onPartnerFound();
+  if (params.get('screen') === 'menu') goTo('screen-menu');
+</script>
+</body>
+</html>
