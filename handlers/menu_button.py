@@ -34,7 +34,7 @@ def app_url(chat_id: int, screen: str = "menu") -> str:
 
 
 def app_keyboard(chat_id: int, screen: str = "menu") -> ReplyKeyboardMarkup:
-    """Show bot actions to everyone, with the moderator app button for admin only."""
+    """Show common bot actions to everyone and the moderator menu button to admin only."""
     actions = [
         KeyboardButton(text=BTN_FIND),
         KeyboardButton(text=BTN_NEXT),
@@ -45,7 +45,7 @@ def app_keyboard(chat_id: int, screen: str = "menu") -> ReplyKeyboardMarkup:
     rows = []
     if chat_id == ADMIN_ID:
         rows.append([
-            KeyboardButton(text="🛡 Открыть админ-панель")
+            KeyboardButton(text="🟥 🛡 Открыть админ-панель")
         ])
     rows.extend([[actions[0]], [actions[1], actions[3]], [actions[2], actions[4]]])
     return ReplyKeyboardMarkup(
