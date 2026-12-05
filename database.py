@@ -318,6 +318,23 @@ async def get_active_dialogs(limit: int = 12):
         return await cur.fetchall()
 
 
+async def get_all_dialogs(limit: int = 50):
+    """Return recent active and ended dialogs with participant profiles."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            """SELECT d.*,
+                      u1.username AS user1_username, u1.age AS user1_age, u1.gender AS user1_gender,
+                      u2.username AS user2_username, u2.age AS user2_age, u2.gender AS user2_gender
+               FROM dialogs d
+               LEFT JOIN users u1 ON u1.user_id = d.user1_id
+               LEFT JOIN users u2 ON u2.user_id = d.user2_id
+               ORDER BY d.started_at DESC, d.dialog_id DESC LIMIT ?""",
+            (limit,),
+        )
+        return await cur.fetchall()
+
+
 async def create_report(dialog_id: int, reporter_id: int, reported_user_id: int,
                         reason: str, details: str | None):
     """Create one report per reporter in each dialog; return (report_id, created)."""
