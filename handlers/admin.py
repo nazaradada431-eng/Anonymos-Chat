@@ -102,7 +102,7 @@ async def admin_menu_bans(callback: CallbackQuery, bot: Bot):
 async def send_active_dialogs(chat_id: int, bot: Bot):
     dialogs = await db.get_active_dialogs()
     if not dialogs:
-        await bot.send_message(chat_id, "Сейчас активных диалогов нет.")
+        await bot.send_message(chat_id, "Сейчас активных диалогов нет.", reply_markup=_admin_menu_keyboard())
         return
 
     await bot.send_message(chat_id, f"🟥 Активных диалогов в списке: {len(dialogs)} (показаны последние 12).", reply_markup=_admin_menu_keyboard())
@@ -122,7 +122,7 @@ async def send_active_dialogs(chat_id: int, bot: Bot):
 async def send_all_dialogs(chat_id: int, bot: Bot):
     dialogs = await db.get_all_dialogs(limit=50)
     if not dialogs:
-        await bot.send_message(chat_id, "Диалогов пока нет.")
+        await bot.send_message(chat_id, "Диалогов пока нет.", reply_markup=_admin_menu_keyboard())
         return
 
     active_count = sum(bool(dialog["is_active"]) for dialog in dialogs)
@@ -150,7 +150,7 @@ async def send_all_dialogs(chat_id: int, bot: Bot):
 async def send_pending_reports(chat_id: int, bot: Bot):
     reports = await db.get_pending_reports()
     if not reports:
-        await bot.send_message(chat_id, "Новых жалоб нет.")
+        await bot.send_message(chat_id, "Новых жалоб нет.", reply_markup=_admin_menu_keyboard())
         return
 
     await bot.send_message(chat_id, f"🛡 Жалобы на рассмотрение: {len(reports)}.", reply_markup=_admin_menu_keyboard())
@@ -178,7 +178,7 @@ async def send_pending_reports(chat_id: int, bot: Bot):
 async def send_banned_users(chat_id: int, bot: Bot):
     users = await db.get_banned_users()
     if not users:
-        await bot.send_message(chat_id, "Заблокированных пользователей нет.")
+        await bot.send_message(chat_id, "Заблокированных пользователей нет.", reply_markup=_admin_menu_keyboard())
         return
 
     await bot.send_message(chat_id, f"🚫 Заблокированные пользователи: {len(users)}.", reply_markup=_admin_menu_keyboard())
