@@ -76,7 +76,7 @@ async def process_age(message: Message, state: FSMContext, bot: Bot):
 async def show_main_menu(message: Message, bot: Bot):
     await use_default_menu_button(bot, message.chat.id)
     await message.answer(
-        "Главное меню. Нажми Open на клавиатуре под строкой ввода, чтобы открыть приложение.",
+        "Главное меню.",
         reply_markup=app_keyboard(message.chat.id),
     )
     kb = InlineKeyboardBuilder()
