@@ -49,20 +49,20 @@ async def _send_admin_menu(chat_id: int, bot: Bot):
 
 
 @router.message(F.text == "🛡 Открыть админ-панель")
-async def open_admin_panel(message: Message):
+async def open_admin_panel(message: Message, bot: Bot):
     if message.from_user.id != ADMIN_ID:
         await message.answer("Эта кнопка доступна только администратору.")
         return
-    await _send_admin_menu(message.chat.id, message.bot)
+    await _send_admin_menu(message.chat.id, bot)
 
 
 @router.callback_query(F.data == "admin_menu_home")
-async def admin_menu_home(callback: CallbackQuery):
+async def admin_menu_home(callback: CallbackQuery, bot: Bot):
     if callback.from_user.id != ADMIN_ID:
         await callback.answer("Недоступно.", show_alert=True)
         return
     await callback.answer()
-    await _send_admin_menu(callback.message.chat.id, callback.bot)
+    await _send_admin_menu(callback.message.chat.id, bot)
 
 
 async def _dispatch_menu_action(callback: CallbackQuery, bot: Bot, action: str):
