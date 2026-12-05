@@ -5,7 +5,7 @@ if not BOT_TOKEN:
     raise RuntimeError("Set the BOT_TOKEN environment variable before starting the bot.")
 
 
-ADMIN_ID = 7129285706
+ADMIN_ID = int(os.getenv("ADMIN_ID") or "7129285706")
 
 # IDs allowed to open the Web App. The administrator is always included.
 _app_allowed_ids = {ADMIN_ID}
