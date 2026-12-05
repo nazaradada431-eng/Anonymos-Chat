@@ -12,6 +12,7 @@ def chat_menu_kb():
     kb = InlineKeyboardBuilder()
     kb.button(text="🛡 Пожаловаться", callback_data="report_user")
     kb.button(text="❌ Завершить диалог", callback_data="end_chat")
+    kb.button(text="🔄 Найти нового", callback_data="find_new_partner")
     kb.adjust(1)
     return kb.as_markup()
 
@@ -63,6 +64,56 @@ async def find_partner(callback: CallbackQuery, bot: Bot):
         "✅ Собеседник найден! Пиши что угодно — текст, фото, видео, кружочки 🎉",
         reply_markup=chat_menu_kb(),
     )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "find_new_partner")
+async def find_new_partner(callback: CallbackQuery, bot: Bot):
+    user_id = callback.from_user.id
+    if user_id != ADMIN_ID and await db.is_banned(user_id):
+        await callback.answer("Доступ к чату ограничен модератором.", show_alert=True)
+        return
+
+    user = await db.get_user(user_id)
+    if not user or not user["gender"] or not user["age"]:
+        await callback.answer("Сначала пройди регистрацию: /start", show_alert=True)
+        return
+
+    if user["status"] == "in_chat" and user["current_dialog_id"]:
+        dialog = await db.get_dialog(user["current_dialog_id"])
+        if dialog and dialog["is_active"]:
+            old_partner_id = dialog["user2_id"] if dialog["user1_id"] == user_id else dialog["user1_id"]
+            await db.end_dialog(dialog["dialog_id"])
+            for participant_id in (user_id, old_partner_id):
+                await db.set_status(participant_id, "registered")
+                await db.set_current_dialog(participant_id, None)
+
+            search_kb = InlineKeyboardBuilder()
+            search_kb.button(text="🔍 Найти собеседника", callback_data="find_partner")
+            await bot.send_message(
+                old_partner_id,
+                "Собеседник завершил диалог и ищет нового.",
+                reply_markup=search_kb.as_markup(),
+            )
+        else:
+            await db.set_status(user_id, "registered")
+            await db.set_current_dialog(user_id, None)
+
+    outcome, partner_id, _dialog_id = await db.enqueue_or_match(
+        user_id, user["gender"], user["age"]
+    )
+    if outcome == "in_chat":
+        await callback.answer("Сначала заверши текущий диалог.", show_alert=True)
+        return
+
+    if outcome == "queued":
+        await callback.message.edit_text(
+            "🔎 Ищем нового собеседника...", reply_markup=search_cancel_kb()
+        )
+    else:
+        text = "✅ Новый собеседник найден! Пиши что угодно — текст, фото, видео, кружочки 🎉"
+        await callback.message.edit_text(text, reply_markup=chat_menu_kb())
+        await bot.send_message(partner_id, text, reply_markup=chat_menu_kb())
     await callback.answer()
 
 
