@@ -1,15 +1,25 @@
 from aiogram import Router, F, Bot
 from aiogram.types import Message, CallbackQuery
-from aiogram.filters import CommandStart
+from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import database as db
 from config import ADMIN_ID, SAFETY_NOTICE
-from handlers.menu_button import app_keyboard, use_default_menu_button
+from handlers.menu_button import app_keyboard, is_app_allowed, use_default_menu_button
 
 router = Router()
+
+
+@router.message(Command("myid"))
+async def show_my_id(message: Message):
+    user_id = message.from_user.id
+    role = "администратор" if user_id == ADMIN_ID else "пользователь"
+    access = "есть" if is_app_allowed(user_id) else "нет"
+    await message.answer(
+        f"Твой Telegram ID: {user_id}\\nСтатус: {role}\\nДоступ к приложению: {access}."
+    )
 
 
 class Registration(StatesGroup):
