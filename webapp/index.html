@@ -263,6 +263,18 @@
   .safety-note { border-left: 3px solid #829aa7; border-radius: 12px; background: rgba(125,151,166,.09); padding: 12px 14px; color: var(--muted); font-size: 13px; line-height: 1.5; }
   .screen.active { display: flex; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  body.admin-mode {
+    --bg: #180c0f; --card: #281418; --accent: #ef6875; --accent-2: #a93e4b;
+    --text: #fff1f2; --muted: #c09da1; --danger: #ad3544;
+    background: radial-gradient(ellipse at 50% -12%, rgba(196,54,70,.25), transparent 48%), var(--bg);
+  }
+  .admin-mode .hero { border: 1px solid rgba(234,91,106,.25); border-radius: 22px; padding: 22px; background: linear-gradient(145deg,#32171d,#211114); box-shadow: 0 16px 38px rgba(0,0,0,.28); }
+  .admin-mode .card { border-color: rgba(234,91,106,.18); background: linear-gradient(145deg,#291519,#201214); }
+  .admin-mode .btn { background: linear-gradient(135deg,#c74756,#8d2938); box-shadow: 0 10px 25px rgba(144,38,54,.22); }
+  .admin-mode .btn.secondary { color: var(--text); background: #30191e; border-color: rgba(234,91,106,.2); box-shadow: none; }
+  .admin-badge { display: inline-flex; margin: 0 auto 12px; padding: 7px 11px; border: 1px solid rgba(255,140,150,.28); border-radius: 999px; color: #ffb7be; background: rgba(190,54,70,.14); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+  .admin-action { text-align: left; display: flex; align-items: center; gap: 12px; }
+  .admin-action-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 36px; border-radius: 12px; background: rgba(255,255,255,.12); }
 </style>
 </head>
 <body>
@@ -383,6 +395,20 @@
   <button class="btn secondary" onclick="goTo('screen-menu')">Назад</button>
 </div>
 
+<div class="screen" id="screen-admin">
+  <div class="hero">
+    <div class="admin-badge">🛡 Admin access</div>
+    <span class="emoji">🎛️</span>
+    <h1>Панель модератора</h1>
+    <p>Активные чаты, жалобы и блокировки</p>
+  </div>
+  <button class="btn admin-action" onclick="adminAction('admin_active_dialogs')"><span class="admin-action-icon">👥</span><span>Кто сейчас общается</span></button>
+  <button class="btn admin-action" onclick="adminAction('admin_pending_reports')"><span class="admin-action-icon">🚩</span><span>Новые жалобы</span></button>
+  <button class="btn admin-action" onclick="adminAction('admin_banned_users')"><span class="admin-action-icon">⛔</span><span>Список блокировок</span></button>
+  <div class="card"><p style="font-size:13px;line-height:1.5;margin:0">Списки придут в чат с ботом. Там можно открыть переписку, завершить диалог, заблокировать пользователя или снять блокировку.</p></div>
+  <button class="btn secondary" onclick="goTo('screen-menu')">Обычное меню</button>
+</div>
+
 <script>
   const tg = window.Telegram.WebApp;
   tg.ready();
@@ -438,6 +464,11 @@
     goTo('screen-menu');
   }
 
+  function adminAction(action) {
+    if (!document.body.classList.contains('admin-mode')) return;
+    sendData({ action });
+  }
+
   function selectReportReason(el) {
     document.querySelectorAll('#screen-report .report-option').forEach(o => {
       o.classList.remove('selected');
@@ -468,8 +499,11 @@
 
   // Если бот открыл Web App с параметром (например ?screen=found), сразу покажем нужный экран
   const params = new URLSearchParams(window.location.search);
-  if (params.get('screen') === 'found') onPartnerFound();
-  if (params.get('screen') === 'menu') goTo('screen-menu');
+  if (params.get('mode') === 'admin') {
+    document.body.classList.add('admin-mode');
+    goTo('screen-admin');
+  } else if (params.get('screen') === 'found') onPartnerFound();
+  else if (params.get('screen') === 'menu') goTo('screen-menu');
 </script>
 </body>
 </html>
