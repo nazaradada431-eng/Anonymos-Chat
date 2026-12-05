@@ -53,6 +53,10 @@ async def find_partner_from_menu(message, bot: Bot):
 @router.message(F.text == BTN_CANCEL)
 async def cancel_search_from_menu(message):
     user_id = message.from_user.id
+    user = await db.get_user(user_id)
+    if not user or user["status"] != "searching":
+        await message.answer("Сейчас нет активного поиска.", reply_markup=app_keyboard(user_id))
+        return
     await db.remove_from_queue(user_id)
     await db.set_status(user_id, "registered")
     await message.answer("Поиск отменён.", reply_markup=app_keyboard(user_id))
