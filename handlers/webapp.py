@@ -6,7 +6,7 @@ from aiogram.filters import Command
 
 import database as db
 from config import ADMIN_ID
-from handlers.menu_button import app_keyboard, use_default_menu_button
+from handlers.menu_button import app_keyboard, is_app_allowed, use_default_menu_button
 from handlers.admin import handle_admin_action
 from handlers.reporting import REPORT_REASONS, record_report
 
@@ -15,6 +15,9 @@ router = Router()
 
 @router.message(Command("app"))
 async def open_app(message: Message, bot: Bot):
+    if not is_app_allowed(message.from_user.id):
+        await message.answer("Приложение доступно только пользователям из списка доступа.")
+        return
     await use_default_menu_button(bot, message.chat.id)
     await message.answer(
         "Нажми Open на клавиатуре под строкой ввода, чтобы открыть приложение.",
@@ -32,6 +35,10 @@ async def handle_webapp_data(message: Message, bot: Bot):
 
     action = payload.get("action")
     user_id = message.from_user.id
+
+    if not is_app_allowed(user_id):
+        await message.answer("Приложение доступно только пользователям из списка доступа.")
+        return
 
     if isinstance(action, str) and action.startswith("admin_"):
         if user_id != ADMIN_ID:
