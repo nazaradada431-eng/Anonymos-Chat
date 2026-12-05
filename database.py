@@ -301,6 +301,16 @@ async def get_dialog_messages(dialog_id: int):
         return await cur.fetchall()
 
 
+async def get_dialog_message(dialog_id: int, message_id: int):
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT * FROM messages WHERE dialog_id = ? AND id = ?",
+            (dialog_id, message_id),
+        )
+        return await cur.fetchone()
+
+
 async def get_active_dialogs(limit: int = 12):
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
