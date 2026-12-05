@@ -374,6 +374,7 @@
     <h1>Пожаловаться</h1>
     <p>Выбери причину. Жалоба завершит текущий диалог.</p>
   </div>
+  <div class="safety-note">Модератор увидит Telegram ID участников, причину и описание жалобы и сможет открыть историю этого диалога.</div>
   <div class="report-grid">
     <div class="report-option" data-value="harassment" onclick="selectReportReason(this)"><span class="report-mark">·</span><span>Оскорбления или травля</span></div>
     <div class="report-option" data-value="spam" onclick="selectReportReason(this)"><span class="report-mark">·</span><span>Спам или реклама</span></div>
@@ -384,6 +385,7 @@
   </div>
   <label class="section-label" for="report-details">Подробности <span style="color:var(--muted);font-weight:400">(необязательно)</span></label>
   <textarea id="report-details" maxlength="700" placeholder="Коротко опиши, что произошло"></textarea>
+  <p class="footer-note" style="margin-top:10px;padding-top:0">Не указывай в описании пароли, телефоны и другие личные данные.</p>
   <button class="btn danger" id="report-submit" disabled onclick="submitReport()">Отправить жалобу и завершить чат</button>
   <button class="btn secondary" onclick="goTo('screen-found')">Назад</button>
 </div>
