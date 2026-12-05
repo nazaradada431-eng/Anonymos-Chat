@@ -267,29 +267,8 @@
 </head>
 <body>
 
-<!-- Экран 1: дисклеймер -->
-<div class="screen active" id="screen-disclaimer">
-  <div class="hero">
-    <div class="screen-kicker">Случайные знакомства</div>
-    <span class="emoji">🎭</span>
-    <h1>Анонимный чат</h1>
-    <p>Общайся с кем-то новым без лишних данных</p>
-  </div>
-  <div class="card">
-    <p style="font-size:14px; line-height:1.5; margin:0;">
-      ⚠️ <b>Важно:</b> в целях безопасности и соблюдения правил переписки в этом боте
-      могут проверяться модератором. Используя бота, вы соглашаетесь с этим условием.
-    </p>
-  </div>
-  <div class="feature-list">
-    <div class="feature-item"><span class="feature-icon">◉</span><span>Не показываем собеседнику твой профиль Telegram</span></div>
-    <div class="feature-item"><span class="feature-icon">✓</span><span>Можно закончить диалог или отправить жалобу</span></div>
-  </div>
-  <button class="btn" onclick="acceptDisclaimer()">Согласен, продолжить</button>
-</div>
-
-<!-- Экран 2: выбор пола -->
-<div class="screen" id="screen-gender">
+<!-- Gender selection -->
+<div class="screen active" id="screen-gender">
   <div class="hero">
     <div class="screen-kicker">Шаг 1 из 2</div>
     <h1>Укажи свой пол</h1>
@@ -303,6 +282,7 @@
       <span class="big">👩</span>Женский
     </div>
   </div>
+  <div class="safety-note">Переписки могут проверяться модератором. При жалобе он увидит причину, описание, Telegram ID участников и историю диалога. Не сообщай пароли и другие личные данные.</div>
   <button class="btn" id="gender-next" disabled onclick="goTo('screen-age')">Далее</button>
 </div>
 
@@ -414,11 +394,6 @@
   function goTo(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     document.getElementById(id).classList.add('active');
-  }
-
-  function acceptDisclaimer() {
-    sendData({ action: 'accept_disclaimer' });
-    goTo('screen-gender');
   }
 
   function selectGender(el) {
