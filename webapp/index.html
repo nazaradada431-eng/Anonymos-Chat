@@ -689,15 +689,14 @@
 
   // Если бот открыл Web App с параметром (например ?screen=found), сразу покажем нужный экран
   const telegramUserId = Number(tg.initDataUnsafe?.user?.id);
-  const allowedUserId = Number(params.get('allowed_user'));
-  if (params.get('access') !== '1' || !telegramUserId || telegramUserId !== allowedUserId) {
+  if (!tg.initData || !telegramUserId || params.get('mode') !== 'admin') {
     goTo('screen-access-denied');
-  } else if (params.get('mode') === 'admin' && telegramUserId === Number(params.get('allowed_user'))) {
+  } else {
+    // This only selects the moderator interface. Every API request separately
+    // validates signed initData and checks ADMIN_ID before returning data.
     document.body.classList.add('admin-mode');
     goTo('screen-admin');
-  } else if (params.get('screen') === 'found') onPartnerFound();
-  else if (params.get('screen') === 'search') goTo('screen-search');
-  else if (params.get('screen') === 'menu') goTo('screen-menu');
+  }
 </script>
 </body>
 </html>
