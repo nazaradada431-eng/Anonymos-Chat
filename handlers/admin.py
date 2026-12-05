@@ -1,0 +1,220 @@
+from aiogram import F, Bot, Router
+from aiogram.types import CallbackQuery, Message
+from aiogram.utils.keyboard import InlineKeyboardBuilder
+
+import database as db
+from config import ADMIN_ID
+from handlers.reporting import REPORT_REASONS
+
+router = Router()
+
+
+def _name(username: str | None, user_id: int) -> str:
+    return f"@{username}" if username else f"ID {user_id}"
+
+
+def _dialog_keyboard(dialog):
+    kb = InlineKeyboardBuilder()
+    dialog_id = dialog["dialog_id"]
+    kb.button(text=f"📂 Открыть диалог #{dialog_id}", callback_data=f"review_{dialog_id}")
+    for uid, username in (
+        (dialog["user1_id"], dialog["user1_username"]),
+        (dialog["user2_id"], dialog["user2_username"]),
+    ):
+        kb.button(text=f"🚫 Забанить {_name(username, uid)}", callback_data=f"admin_ban_{uid}")
+    kb.button(text="⏹ Завершить диалог", callback_data=f"admin_end_{dialog_id}")
+    kb.adjust(1)
+    return kb.as_markup()
+
+
+async def send_active_dialogs(chat_id: int, bot: Bot):
+    dialogs = await db.get_active_dialogs()
+    if not dialogs:
+        await bot.send_message(chat_id, "Сейчас активных диалогов нет.")
+        return
+
+    await bot.send_message(chat_id, f"🟥 Активных диалогов в списке: {len(dialogs)} (показаны последние 12).")
+    for dialog in dialogs:
+        first = _name(dialog["user1_username"], dialog["user1_id"])
+        second = _name(dialog["user2_username"], dialog["user2_id"])
+        text = (
+            f"Диалог #{dialog['dialog_id']}\n"
+            f"{first} · ID {dialog['user1_id']} · {dialog['user1_age'] or '?'} лет\n"
+            f"{second} · ID {dialog['user2_id']} · {dialog['user2_age'] or '?'} лет\n"
+            f"Сообщений: {dialog['message_count']}\n"
+            f"Начат: {dialog['started_at']}"
+        )
+        await bot.send_message(chat_id, text, reply_markup=_dialog_keyboard(dialog))
+
+
+async def send_pending_reports(chat_id: int, bot: Bot):
+    reports = await db.get_pending_reports()
+    if not reports:
+        await bot.send_message(chat_id, "Новых жалоб нет.")
+        return
+
+    await bot.send_message(chat_id, f"🛡 Жалобы на рассмотрение: {len(reports)}.")
+    for report in reports:
+        kb = InlineKeyboardBuilder()
+        kb.button(text=f"📂 Открыть диалог #{report['dialog_id']}", callback_data=f"review_{report['dialog_id']}")
+        kb.button(text="✅ Отметить рассмотренной", callback_data=f"report_resolve_{report['report_id']}")
+        kb.button(
+            text=f"🚫 Забанить {_name(report['reported_username'], report['reported_user_id'])}",
+            callback_data=f"admin_ban_{report['reported_user_id']}",
+        )
+        kb.adjust(1)
+        reason = REPORT_REASONS.get(report["reason"], report["reason"])
+        details = (report["details"] or "не указаны")[:700]
+        text = (
+            f"Жалоба #{report['report_id']} · {report['created_at']}\n"
+            f"Причина: {reason}\n"
+            f"От: {_name(report['reporter_username'], report['reporter_id'])} · ID {report['reporter_id']}\n"
+            f"На: {_name(report['reported_username'], report['reported_user_id'])} · ID {report['reported_user_id']}\n"
+            f"Подробности: {details}"
+        )
+        await bot.send_message(chat_id, text, reply_markup=kb.as_markup())
+
+
+async def send_banned_users(chat_id: int, bot: Bot):
+    users = await db.get_banned_users()
+    if not users:
+        await bot.send_message(chat_id, "Заблокированных пользователей нет.")
+        return
+
+    await bot.send_message(chat_id, f"🚫 Заблокированные пользователи: {len(users)}.")
+    for user in users:
+        kb = InlineKeyboardBuilder()
+        kb.button(text="↩️ Снять блокировку", callback_data=f"admin_unban_{user['user_id']}")
+        await bot.send_message(
+            chat_id,
+            f"{_name(user['username'], user['user_id'])} · ID {user['user_id']}\n"
+            f"Причина: {user['reason']}\nДата: {user['banned_at']}",
+            reply_markup=kb.as_markup(),
+        )
+
+
+async def handle_admin_action(action: str, message: Message, bot: Bot):
+    actions = {
+        "admin_active_dialogs": send_active_dialogs,
+        "admin_pending_reports": send_pending_reports,
+        "admin_banned_users": send_banned_users,
+    }
+    handler = actions.get(action)
+    if handler:
+        await handler(message.chat.id, bot)
+    else:
+        await message.answer("Неизвестная команда панели модератора.")
+
+
+@router.callback_query(F.data.startswith("admin_ban_"))
+async def ask_to_ban(callback: CallbackQuery):
+    if callback.from_user.id != ADMIN_ID:
+        await callback.answer("Недоступно.", show_alert=True)
+        return
+    try:
+        user_id = int(callback.data.removeprefix("admin_ban_"))
+    except ValueError:
+        await callback.answer("Некорректный ID.", show_alert=True)
+        return
+    if user_id == ADMIN_ID or not await db.get_user(user_id):
+        await callback.answer("Этого пользователя нельзя заблокировать.", show_alert=True)
+        return
+
+    user = await db.get_user(user_id)
+    kb = InlineKeyboardBuilder()
+    kb.button(text="Да, заблокировать", callback_data=f"admin_confirm_ban_{user_id}")
+    kb.button(text="Отмена", callback_data="admin_cancel_ban")
+    kb.adjust(1)
+    await callback.message.answer(
+        f"Подтвердить блокировку {_name(user['username'], user_id)}? Пользователь больше не сможет искать пары и писать в чат.",
+        reply_markup=kb.as_markup(),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("admin_confirm_ban_"))
+async def confirm_ban(callback: CallbackQuery, bot: Bot):
+    if callback.from_user.id != ADMIN_ID:
+        await callback.answer("Недоступно.", show_alert=True)
+        return
+    try:
+        user_id = int(callback.data.removeprefix("admin_confirm_ban_"))
+    except ValueError:
+        await callback.answer("Некорректный ID.", show_alert=True)
+        return
+    if user_id == ADMIN_ID or not await db.get_user(user_id):
+        await callback.answer("Этого пользователя нельзя заблокировать.", show_alert=True)
+        return
+
+    user = await db.get_user(user_id)
+    dialog_id = user["current_dialog_id"]
+    if dialog_id:
+        dialog = await db.get_dialog(dialog_id)
+        if dialog and dialog["is_active"] and user_id in (dialog["user1_id"], dialog["user2_id"]):
+            partner_id = dialog["user2_id"] if dialog["user1_id"] == user_id else dialog["user1_id"]
+            await db.end_dialog(dialog_id)
+            await db.set_status(partner_id, "registered")
+            await db.set_current_dialog(partner_id, None)
+            try:
+                await bot.send_message(partner_id, "Диалог завершён.")
+            except Exception:
+                pass
+    await db.remove_from_queue(user_id)
+    await db.set_status(user_id, "registered")
+    await db.set_current_dialog(user_id, None)
+    await db.ban_user(user_id, "Заблокирован модератором", ADMIN_ID)
+    await callback.message.answer(f"Пользователь {_name(user['username'], user_id)} заблокирован.")
+    await callback.answer("Готово.")
+
+
+@router.callback_query(F.data == "admin_cancel_ban")
+async def cancel_ban(callback: CallbackQuery):
+    if callback.from_user.id != ADMIN_ID:
+        await callback.answer("Недоступно.", show_alert=True)
+        return
+    await callback.message.edit_reply_markup(reply_markup=None)
+    await callback.answer("Отменено.")
+
+
+@router.callback_query(F.data.startswith("admin_unban_"))
+async def unban(callback: CallbackQuery):
+    if callback.from_user.id != ADMIN_ID:
+        await callback.answer("Недоступно.", show_alert=True)
+        return
+    try:
+        user_id = int(callback.data.removeprefix("admin_unban_"))
+    except ValueError:
+        await callback.answer("Некорректный ID.", show_alert=True)
+        return
+    if await db.unban_user(user_id):
+        await callback.message.edit_reply_markup(reply_markup=None)
+        await callback.answer("Блокировка снята.")
+    else:
+        await callback.answer("Пользователь не найден в списке блокировок.", show_alert=True)
+
+
+@router.callback_query(F.data.startswith("admin_end_"))
+async def end_dialog(callback: CallbackQuery, bot: Bot):
+    if callback.from_user.id != ADMIN_ID:
+        await callback.answer("Недоступно.", show_alert=True)
+        return
+    try:
+        dialog_id = int(callback.data.removeprefix("admin_end_"))
+    except ValueError:
+        await callback.answer("Некорректный номер диалога.", show_alert=True)
+        return
+    dialog = await db.get_dialog(dialog_id)
+    if not dialog or not dialog["is_active"]:
+        await callback.answer("Диалог уже завершён.", show_alert=True)
+        return
+    await db.end_dialog(dialog_id)
+    for uid in (dialog["user1_id"], dialog["user2_id"]):
+        await db.set_status(uid, "registered")
+        await db.set_current_dialog(uid, None)
+        try:
+            await bot.send_message(uid, "Диалог завершён модератором.")
+        except Exception:
+            pass
+    await callback.message.answer(f"Диалог #{dialog_id} завершён.")
+    await callback.answer("Готово.")
+
