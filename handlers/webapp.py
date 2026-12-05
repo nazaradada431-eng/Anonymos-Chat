@@ -3,11 +3,10 @@ import json
 from aiogram import Router, F, Bot
 from aiogram.types import Message
 from aiogram.filters import Command
-from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import database as db
 from config import ADMIN_ID
-from handlers.menu_button import set_app_menu_button
+from handlers.menu_button import app_keyboard, use_default_menu_button
 from handlers.admin import handle_admin_action
 from handlers.reporting import REPORT_REASONS, record_report
 
@@ -16,8 +15,11 @@ router = Router()
 
 @router.message(Command("app"))
 async def open_app(message: Message, bot: Bot):
-    await set_app_menu_button(bot, message.chat.id)
-    await message.answer("Кнопка Open рядом с полем ввода открывает приложение.")
+    await use_default_menu_button(bot, message.chat.id)
+    await message.answer(
+        "Нажми Open на клавиатуре под строкой ввода, чтобы открыть приложение.",
+        reply_markup=app_keyboard(message.chat.id),
+    )
 
 
 @router.message(F.web_app_data)
@@ -50,8 +52,7 @@ async def handle_webapp_data(message: Message, bot: Bot):
             return
         await db.set_gender(user_id, gender)
         await db.set_age(user_id, age)
-        await set_app_menu_button(bot, user_id, "menu")
-        await message.answer("Регистрация завершена ✅")
+        await message.answer("Регистрация завершена ✅", reply_markup=app_keyboard(user_id))
 
     elif action == "find_partner":
         await _find_partner(message, bot)
@@ -59,8 +60,7 @@ async def handle_webapp_data(message: Message, bot: Bot):
     elif action == "cancel_search":
         await db.remove_from_queue(user_id)
         await db.set_status(user_id, "registered")
-        await set_app_menu_button(bot, user_id, "menu")
-        await message.answer("Поиск отменён.")
+        await message.answer("Поиск отменён.", reply_markup=app_keyboard(user_id))
 
     elif action == "end_chat":
         await _end_chat(message, bot)
@@ -92,32 +92,26 @@ async def _find_partner(message: Message, bot: Bot):
         await message.answer("Ты уже в диалоге!")
         return
 
-    partner = await db.find_partner(user_id)
+    outcome, partner_id, dialog_id = await db.enqueue_or_match(
+        user_id, user["gender"], user["age"]
+    )
 
-    if partner is None:
-        await db.add_to_queue(user_id, user["gender"], user["age"])
-        await db.set_status(user_id, "searching")
-        await set_app_menu_button(bot, user_id, "search")
-        await message.answer("🔎 Ищем собеседника...")
+    if outcome == "in_chat":
+        await message.answer("Ты уже в диалоге!")
         return
 
-    await db.remove_from_queue(partner["user_id"])
-    dialog_id = await db.create_dialog(user_id, partner["user_id"])
+    if outcome == "queued":
+        await message.answer("🔎 Ищем собеседника...", reply_markup=app_keyboard(user_id, "search"))
+        return
 
-    await db.set_status(user_id, "in_chat")
-    await db.set_status(partner["user_id"], "in_chat")
-    await db.set_current_dialog(user_id, dialog_id)
-    await db.set_current_dialog(partner["user_id"], dialog_id)
-    await set_app_menu_button(bot, user_id, "found")
-    await set_app_menu_button(bot, partner["user_id"], "found")
-
-    # Открываем Web App сразу на экране "собеседник найден" для обоих
     await message.answer(
-        "✅ Собеседник найден! Нажми Open рядом с полем ввода, чтобы перейти в чат.",
+        "✅ Собеседник найден! Нажми Open, чтобы перейти к чату.",
+        reply_markup=app_keyboard(user_id, "found"),
     )
     await bot.send_message(
-        partner["user_id"],
-        "✅ Собеседник найден! Нажми Open рядом с полем ввода, чтобы перейти в чат.",
+        partner_id,
+        "✅ Собеседник найден! Нажми Open, чтобы перейти к чату.",
+        reply_markup=app_keyboard(partner_id, "found"),
     )
 
 
@@ -138,9 +132,8 @@ async def _end_chat(message: Message, bot: Bot):
     await db.set_status(partner_id, "registered")
     await db.set_current_dialog(user_id, None)
     await db.set_current_dialog(partner_id, None)
-    await set_app_menu_button(bot, user_id, "menu")
-    await set_app_menu_button(bot, partner_id, "menu")
-
-    await message.answer("Диалог завершён.")
-    await bot.send_message(partner_id, "Собеседник завершил диалог.")
+    await message.answer("Диалог завершён.", reply_markup=app_keyboard(user_id))
+    await bot.send_message(
+        partner_id, "Собеседник завершил диалог.", reply_markup=app_keyboard(partner_id)
+    )
 
