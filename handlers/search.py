@@ -4,7 +4,6 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import database as db
 from config import ADMIN_ID
-from handlers.menu_button import set_app_menu_button
 
 router = Router()
 
@@ -38,36 +37,29 @@ async def find_partner(callback: CallbackQuery, bot: Bot):
         await callback.answer("Ты уже в диалоге!", show_alert=True)
         return
 
-    partner = await db.find_partner(callback.from_user.id)
+    outcome, partner_id, dialog_id = await db.enqueue_or_match(
+        callback.from_user.id, user["gender"], user["age"]
+    )
 
-    if partner is None:
-        # никого нет — встаём в очередь
-        await db.add_to_queue(callback.from_user.id, user["gender"], user["age"])
-        await db.set_status(callback.from_user.id, "searching")
-        await set_app_menu_button(bot, callback.from_user.id, "search")
+    if outcome == "in_chat":
+        await callback.answer("Ты уже в диалоге!", show_alert=True)
+        return
+
+    if outcome == "queued":
         await callback.message.edit_text(
             "🔎 Ищем собеседника...", reply_markup=search_cancel_kb()
         )
         await callback.answer()
         return
 
-    # нашли партнёра — создаём диалог
-    await db.remove_from_queue(partner["user_id"])
-    dialog_id = await db.create_dialog(callback.from_user.id, partner["user_id"])
-
-    await db.set_status(callback.from_user.id, "in_chat")
-    await db.set_status(partner["user_id"], "in_chat")
-    await db.set_current_dialog(callback.from_user.id, dialog_id)
-    await db.set_current_dialog(partner["user_id"], dialog_id)
-    await set_app_menu_button(bot, callback.from_user.id, "found")
-    await set_app_menu_button(bot, partner["user_id"], "found")
+    # Матч и смена обоих статусов уже выполнены одной транзакцией.
 
     await callback.message.edit_text(
         "✅ Собеседник найден! Пиши что угодно — текст, фото, видео, кружочки 🎉",
         reply_markup=chat_menu_kb(),
     )
     await bot.send_message(
-        partner["user_id"],
+        partner_id,
         "✅ Собеседник найден! Пиши что угодно — текст, фото, видео, кружочки 🎉",
         reply_markup=chat_menu_kb(),
     )
@@ -75,10 +67,9 @@ async def find_partner(callback: CallbackQuery, bot: Bot):
 
 
 @router.callback_query(F.data == "cancel_search")
-async def cancel_search(callback: CallbackQuery, bot: Bot):
+async def cancel_search(callback: CallbackQuery):
     await db.remove_from_queue(callback.from_user.id)
     await db.set_status(callback.from_user.id, "registered")
-    await set_app_menu_button(bot, callback.from_user.id, "menu")
 
     kb = InlineKeyboardBuilder()
     kb.button(text="🔍 Найти собеседника", callback_data="find_partner")
@@ -103,9 +94,6 @@ async def end_chat(callback: CallbackQuery, bot: Bot):
     await db.set_status(partner_id, "registered")
     await db.set_current_dialog(callback.from_user.id, None)
     await db.set_current_dialog(partner_id, None)
-    await set_app_menu_button(bot, callback.from_user.id, "menu")
-    await set_app_menu_button(bot, partner_id, "menu")
-
     kb = InlineKeyboardBuilder()
     kb.button(text="🔍 Найти собеседника", callback_data="find_partner")
 
