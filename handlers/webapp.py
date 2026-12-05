@@ -1,12 +1,12 @@
 import json
 
 from aiogram import Router, F, Bot
-from aiogram.types import Message
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message, WebAppInfo
 from aiogram.filters import Command
 
 import database as db
 from config import ADMIN_ID
-from handlers.menu_button import app_keyboard, is_app_allowed, use_default_menu_button
+from handlers.menu_button import app_keyboard, app_url, is_app_allowed, use_default_menu_button
 from handlers.admin import handle_admin_action
 from handlers.reporting import REPORT_REASONS, record_report
 
@@ -19,7 +19,15 @@ async def open_app(message: Message, bot: Bot):
         await message.answer("Команда приложения доступна только администратору.")
         return
     await use_default_menu_button(bot, message.chat.id)
-    await message.answer("Кнопка Open находится рядом с полем ввода.")
+    keyboard = InlineKeyboardMarkup(
+        inline_keyboard=[[
+            InlineKeyboardButton(
+                text="Открыть модераторскую панель",
+                web_app=WebAppInfo(url=app_url(message.from_user.id, "admin")),
+            )
+        ]]
+    )
+    await message.answer("Открой модераторскую панель кнопкой ниже.", reply_markup=keyboard)
 
 
 @router.message(F.web_app_data)
