@@ -168,6 +168,15 @@
   .admin-badge { display: inline-flex; align-items: center; gap: 7px; margin: 0 auto 12px; padding: 7px 11px; border: 1px solid rgba(255,140,150,.28); border-radius: 999px; color: #ffb7be; background: rgba(190,54,70,.14); font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
   .admin-action { text-align: left; display: flex; align-items: center; gap: 12px; }
   .admin-action-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 36px; border-radius: 12px; background: rgba(255,255,255,.12); }
+  .admin-list { display: grid; gap: 12px; margin-top: 14px; }
+  .admin-record h3 { margin: 0 0 8px; font-size: 16px; }
+  .admin-record p { margin: 5px 0; color: var(--muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+  .admin-record a { color: #ffc1c6; text-decoration: underline; }
+  .admin-record .btn { min-height: 44px; padding: 11px; margin-top: 10px; font-size: 14px; }
+  .admin-message { padding: 13px 15px; }
+  .admin-message-header { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+  .admin-message-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.5; }
+  .admin-media { max-width: 100%; max-height: 360px; margin-top: 10px; border-radius: 12px; }
 </style>
 </head>
 <body>
@@ -221,8 +230,16 @@
   <button class="btn admin-action" onclick="openAdminSection('screen-admin-all-dialogs')"><span class="admin-action-icon">🗂</span><span>Все диалоги</span></button>
   <button class="btn admin-action" onclick="openAdminSection('screen-admin-reports')"><span class="admin-action-icon">🚩</span><span>Новые жалобы</span></button>
   <button class="btn admin-action" onclick="openAdminSection('screen-admin-bans')"><span class="admin-action-icon">⛔</span><span>Список блокировок</span></button>
-  <div class="card"><p style="font-size:13px;line-height:1.5;margin:0">Списки и переписки бот пришлёт в этот чат. Там же можно открыть историю, завершить диалог, заблокировать или разблокировать пользователя.</p></div>
+  <div class="card"><p style="font-size:13px;line-height:1.5;margin:0">Диалоги, истории, жалобы и блокировки открываются здесь. Действия доступны только администратору.</p></div>
   <button class="btn secondary" onclick="goTo('screen-menu')">Обычное меню</button>
+</div>
+
+<div class="screen" id="screen-access-denied">
+  <div class="hero">
+    <span class="emoji">🔒</span>
+    <h1>Нет доступа</h1>
+    <p>Это приложение доступно только аккаунтам из списка разрешённых ID.</p>
+  </div>
 </div>
 
 <div class="screen" id="screen-admin-dialogs">
@@ -232,8 +249,8 @@
     <h1>Активные диалоги</h1>
     <p>Посмотри, кто сейчас общается, открой переписку или заверши диалог.</p>
   </div>
-  <div class="card"><p style="font-size:13px;line-height:1.5;margin:0">Результаты бот отправит в этот чат. Если диалогов нет, бот сообщит об этом.</p></div>
-  <button class="btn admin-action" onclick="adminAction('admin_active_dialogs')">🔄 Запросить список диалогов</button>
+  <button class="btn admin-action" onclick="loadAdminDialogs('active')">🔄 Обновить список</button>
+  <div class="admin-list" id="active-dialog-list"><div class="card">Нажми «Обновить список».</div></div>
   <button class="btn secondary" onclick="goTo('screen-admin')">← Назад в панель</button>
 </div>
 
@@ -244,8 +261,8 @@
     <h1>Все диалоги</h1>
     <p>История активных и завершённых переписок с профилями участников.</p>
   </div>
-  <div class="card"><p style="font-size:13px;line-height:1.5;margin:0">Бот пришлёт последние 50 диалогов в этот чат. Если диалогов пока нет, он сообщит об этом.</p></div>
-  <button class="btn admin-action" onclick="adminAction('admin_all_dialogs')">🔄 Загрузить все диалоги</button>
+  <button class="btn admin-action" onclick="loadAdminDialogs('all')">🔄 Обновить список</button>
+  <div class="admin-list" id="all-dialog-list"><div class="card">Нажми «Обновить список».</div></div>
   <button class="btn secondary" onclick="goTo('screen-admin')">← Назад в панель</button>
 </div>
 
@@ -256,8 +273,8 @@
     <h1>Новые жалобы</h1>
     <p>Проверь причины, открой переписку или отметь жалобу рассмотренной.</p>
   </div>
-  <div class="card"><p style="font-size:13px;line-height:1.5;margin:0">Результаты бот отправит в этот чат. Если новых жалоб нет, бот сообщит об этом.</p></div>
-  <button class="btn admin-action" onclick="adminAction('admin_pending_reports')">🔄 Запросить список жалоб</button>
+  <button class="btn admin-action" onclick="loadAdminReports()">🔄 Обновить список</button>
+  <div class="admin-list" id="admin-report-list"><div class="card">Нажми «Обновить список».</div></div>
   <button class="btn secondary" onclick="goTo('screen-admin')">← Назад в панель</button>
 </div>
 
@@ -268,9 +285,21 @@
     <h1>Список блокировок</h1>
     <p>Просмотри заблокированные аккаунты и при необходимости сними блокировку.</p>
   </div>
-  <div class="card"><p style="font-size:13px;line-height:1.5;margin:0">Результаты бот отправит в этот чат. Если блокировок нет, бот сообщит об этом.</p></div>
-  <button class="btn admin-action" onclick="adminAction('admin_banned_users')">🔄 Запросить список блокировок</button>
+  <button class="btn admin-action" onclick="loadAdminBans()">🔄 Обновить список</button>
+  <div class="admin-list" id="admin-ban-list"><div class="card">Нажми «Обновить список».</div></div>
   <button class="btn secondary" onclick="goTo('screen-admin')">← Назад в панель</button>
+</div>
+
+<div class="screen" id="screen-admin-history">
+  <div class="hero">
+    <div class="admin-badge">🛡 Только администратор</div>
+    <span class="emoji">📜</span>
+    <h1 id="admin-history-title">Переписка</h1>
+    <p id="admin-history-info"></p>
+  </div>
+  <div class="admin-list" id="admin-history-messages"></div>
+  <button class="btn secondary" onclick="goTo(currentAdminListScreen)">← Назад к списку</button>
+  <button class="btn secondary" onclick="goTo('screen-admin')">В панель</button>
 </div>
 
 <!-- Экран 5: поиск -->
@@ -334,6 +363,8 @@
   const tg = window.Telegram.WebApp;
   tg.ready();
   tg.expand();
+  const params = new URLSearchParams(window.location.search);
+  let currentAdminListScreen = 'screen-admin-all-dialogs';
 
   let regData = { gender: null, age: null };
 
@@ -399,6 +430,238 @@
     sendData({ action: 'report_partner', reason, details });
   }
 
+  async function apiRequest(path, options = {}) {
+    const apiBase = (params.get('api') || '').replace(/\/$/, '');
+    if (!apiBase) throw new Error('API Render не подключён. Проверь APP_API_URL в Render.');
+    if (!tg.initData) throw new Error('Нет авторизации Telegram. Переоткрой приложение кнопкой Open.');
+    const headers = { Authorization: `tma ${tg.initData}` };
+    if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+    const response = await fetch(`${apiBase}${path}`, {
+      method: options.method || 'GET',
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body)
+    });
+    const contentType = response.headers.get('content-type') || '';
+    const result = contentType.includes('application/json') ? await response.json() : await response.text();
+    if (!response.ok) throw new Error(typeof result === 'string' ? result : (result.detail || result.message || `Ошибка ${response.status}`));
+    return result;
+  }
+
+  async function apiMedia(path) {
+    const apiBase = (params.get('api') || '').replace(/\/$/, '');
+    const response = await fetch(`${apiBase}${path}`, { headers: { Authorization: `tma ${tg.initData}` } });
+    if (!response.ok) throw new Error('Не получилось загрузить медиафайл.');
+    return URL.createObjectURL(await response.blob());
+  }
+
+  function showApiError(container, error) {
+    container.replaceChildren();
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.textContent = error.message || 'Не удалось загрузить данные.';
+    container.appendChild(card);
+  }
+
+  function addProfileLink(parent, user) {
+    const link = document.createElement('a');
+    link.href = user.username ? `https://t.me/${encodeURIComponent(user.username)}` : `tg://user?id=${user.id}`;
+    link.textContent = user.username ? `@${user.username}` : `ID ${user.id}`;
+    link.rel = 'noreferrer';
+    parent.appendChild(link);
+    return link;
+  }
+
+  function addActionButton(parent, label, className, callback) {
+    const button = document.createElement('button');
+    button.className = `btn ${className}`;
+    button.textContent = label;
+    button.addEventListener('click', callback);
+    parent.appendChild(button);
+  }
+
+  function confirmAction(message) {
+    return new Promise(resolve => tg.showConfirm(message, resolve));
+  }
+
+  async function loadAdminDialogs(scope) {
+    if (!document.body.classList.contains('admin-mode')) return;
+    const listId = scope === 'active' ? 'active-dialog-list' : 'all-dialog-list';
+    const container = document.getElementById(listId);
+    container.textContent = 'Загружаю диалоги…';
+    try {
+      const result = await apiRequest(`/api/admin/dialogs?scope=${scope}`);
+      container.replaceChildren();
+      if (!result.dialogs.length) {
+        container.textContent = scope === 'active' ? 'Активных диалогов сейчас нет.' : 'Диалогов пока нет.';
+        return;
+      }
+      result.dialogs.forEach(dialog => {
+        const card = document.createElement('div');
+        card.className = 'card admin-record';
+        const title = document.createElement('h3');
+        title.textContent = `Диалог #${dialog.id} · ${dialog.active ? '🟢 Активен' : '⚫ Завершён'}`;
+        card.appendChild(title);
+        const people = document.createElement('p');
+        addProfileLink(people, dialog.user1);
+        people.append(' ↔ ');
+        addProfileLink(people, dialog.user2);
+        card.appendChild(people);
+        const meta = document.createElement('p');
+        meta.textContent = `${dialog.user1.age || '?'} и ${dialog.user2.age || '?'} лет · ${dialog.message_count} сообщ. · ${dialog.started_at}${dialog.ended_at ? ` · завершён ${dialog.ended_at}` : ''}`;
+        card.appendChild(meta);
+        addActionButton(card, '📂 Открыть переписку', 'admin-action', () => openAdminHistory(dialog.id, listId === 'active-dialog-list' ? 'screen-admin-dialogs' : 'screen-admin-all-dialogs'));
+        if (dialog.active) {
+          addActionButton(card, '⏹ Завершить диалог', 'danger', () => endAdminDialog(dialog.id, scope));
+        }
+        addActionButton(card, '🚫 Заблокировать участника 1', 'secondary', () => banAdminUser(dialog.user1.id, scope));
+        addActionButton(card, '🚫 Заблокировать участника 2', 'secondary', () => banAdminUser(dialog.user2.id, scope));
+        container.appendChild(card);
+      });
+    } catch (error) { showApiError(container, error); }
+  }
+
+  async function openAdminHistory(dialogId, returnScreen) {
+    if (!document.body.classList.contains('admin-mode')) return;
+    currentAdminListScreen = returnScreen;
+    goTo('screen-admin-history');
+    const title = document.getElementById('admin-history-title');
+    const info = document.getElementById('admin-history-info');
+    const container = document.getElementById('admin-history-messages');
+    title.textContent = `Переписка #${dialogId}`;
+    info.textContent = 'Загружаю историю…';
+    container.replaceChildren();
+    try {
+      const result = await apiRequest(`/api/admin/dialogs/${dialogId}`);
+      const dialog = result.dialog;
+      info.textContent = `${dialog.active ? 'Активен' : 'Завершён'} · ${dialog.started_at}${dialog.ended_at ? ` · ${dialog.ended_at}` : ''}`;
+      result.messages.forEach(message => {
+        const card = document.createElement('div');
+        card.className = 'card admin-message';
+        const header = document.createElement('div');
+        header.className = 'admin-message-header';
+        const sender = message.sender_id === dialog.user1.id ? dialog.user1 : dialog.user2;
+        addProfileLink(header, sender);
+        const sentAt = document.createElement('span');
+        sentAt.textContent = `${message.sent_at} · ${message.content_type}`;
+        header.appendChild(sentAt);
+        card.appendChild(header);
+        if (message.text) {
+          const body = document.createElement('div');
+          body.className = 'admin-message-body';
+          body.textContent = message.text;
+          card.appendChild(body);
+        }
+        if (message.has_media) {
+          const media = document.createElement('div');
+          media.textContent = 'Загружаю вложение…';
+          card.appendChild(media);
+          apiMedia(`/api/admin/dialogs/${dialogId}/messages/${message.id}/media`).then(url => {
+            let element;
+            if (message.content_type === 'photo' || message.content_type === 'sticker') {
+              element = document.createElement('img');
+              element.src = url;
+            } else if (['video', 'video_note', 'animation'].includes(message.content_type)) {
+              element = document.createElement('video');
+              element.src = url;
+              element.controls = true;
+            } else if (message.content_type === 'voice') {
+              element = document.createElement('audio');
+              element.src = url;
+              element.controls = true;
+            } else {
+              element = document.createElement('a');
+              element.href = url;
+              element.download = `dialog-${dialogId}-${message.id}`;
+              element.textContent = 'Скачать вложение';
+            }
+            element.classList.add('admin-media');
+            media.replaceChildren(element);
+          }).catch(() => { media.textContent = 'Не удалось загрузить вложение.'; });
+        }
+        container.appendChild(card);
+      });
+      if (!result.messages.length) container.textContent = 'Сообщений в этом диалоге нет.';
+    } catch (error) { info.textContent = error.message || 'Не удалось загрузить переписку.'; }
+  }
+
+  async function endAdminDialog(dialogId, scope) {
+    if (!await confirmAction(`Завершить диалог #${dialogId}?`)) return;
+    try {
+      await apiRequest(`/api/admin/dialogs/${dialogId}/end`, { method: 'POST' });
+      await loadAdminDialogs(scope);
+    } catch (error) { tg.showAlert(error.message); }
+  }
+
+  async function banAdminUser(userId, scope) {
+    if (!await confirmAction(`Заблокировать пользователя ID ${userId}?`)) return;
+    try {
+      await apiRequest(`/api/admin/users/${userId}/ban`, { method: 'POST' });
+      if (scope === 'reports') await loadAdminReports();
+      else if (scope === 'bans') await loadAdminBans();
+      else await loadAdminDialogs(scope);
+    } catch (error) { tg.showAlert(error.message); }
+  }
+
+  async function loadAdminReports() {
+    const container = document.getElementById('admin-report-list');
+    container.textContent = 'Загружаю жалобы…';
+    try {
+      const result = await apiRequest('/api/admin/reports');
+      container.replaceChildren();
+      if (!result.reports.length) { container.textContent = 'Новых жалоб нет.'; return; }
+      const labels = { harassment: 'Оскорбления или травля', spam: 'Спам или реклама', inappropriate: 'Неприемлемые материалы', personal_data: 'Личные данные или обман', underage: 'Проблема с возрастом', other: 'Другая причина' };
+      result.reports.forEach(report => {
+        const card = document.createElement('div');
+        card.className = 'card admin-record';
+        const title = document.createElement('h3');
+        title.textContent = `Жалоба #${report.report_id} · ${report.created_at}`;
+        card.appendChild(title);
+        const reason = document.createElement('p');
+        reason.textContent = `Причина: ${labels[report.reason] || report.reason}`;
+        card.appendChild(reason);
+        const people = document.createElement('p');
+        people.append('От: '); addProfileLink(people, { id: report.reporter_id, username: report.reporter_username });
+        people.append(' · На: '); addProfileLink(people, { id: report.reported_user_id, username: report.reported_username });
+        card.appendChild(people);
+        const details = document.createElement('p');
+        details.textContent = `Подробности: ${report.details || 'не указаны'}`;
+        card.appendChild(details);
+        addActionButton(card, '📂 Открыть переписку', 'admin-action', () => openAdminHistory(report.dialog_id, 'screen-admin-reports'));
+        addActionButton(card, '✅ Отметить рассмотренной', 'secondary', async () => {
+          try { await apiRequest(`/api/admin/reports/${report.report_id}/resolve`, { method: 'POST' }); await loadAdminReports(); }
+          catch (error) { tg.showAlert(error.message); }
+        });
+        addActionButton(card, '🚫 Заблокировать пользователя', 'danger', () => banAdminUser(report.reported_user_id, 'reports'));
+        container.appendChild(card);
+      });
+    } catch (error) { showApiError(container, error); }
+  }
+
+  async function loadAdminBans() {
+    const container = document.getElementById('admin-ban-list');
+    container.textContent = 'Загружаю блокировки…';
+    try {
+      const result = await apiRequest('/api/admin/bans');
+      container.replaceChildren();
+      if (!result.users.length) { container.textContent = 'Заблокированных пользователей нет.'; return; }
+      result.users.forEach(user => {
+        const card = document.createElement('div');
+        card.className = 'card admin-record';
+        const title = document.createElement('h3');
+        addProfileLink(title, { id: user.user_id, username: user.username });
+        card.appendChild(title);
+        const details = document.createElement('p');
+        details.textContent = `Причина: ${user.reason} · ${user.banned_at}`;
+        card.appendChild(details);
+        addActionButton(card, '↩️ Снять блокировку', 'secondary', async () => {
+          try { await apiRequest(`/api/admin/users/${user.user_id}/unban`, { method: 'POST' }); await loadAdminBans(); }
+          catch (error) { tg.showAlert(error.message); }
+        });
+        container.appendChild(card);
+      });
+    } catch (error) { showApiError(container, error); }
+  }
+
   function adminAction(action) {
     if (!document.body.classList.contains('admin-mode')) return;
     sendData({ action });
@@ -407,6 +670,10 @@
   function openAdminSection(screenId) {
     if (!document.body.classList.contains('admin-mode')) return;
     goTo(screenId);
+    if (screenId === 'screen-admin-dialogs') loadAdminDialogs('active');
+    else if (screenId === 'screen-admin-all-dialogs') loadAdminDialogs('all');
+    else if (screenId === 'screen-admin-reports') loadAdminReports();
+    else if (screenId === 'screen-admin-bans') loadAdminBans();
   }
 
   // Вызывается ботом (через initData / внешний сигнал) когда собеседник найден.
@@ -421,8 +688,11 @@
   }
 
   // Если бот открыл Web App с параметром (например ?screen=found), сразу покажем нужный экран
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('mode') === 'admin') {
+  const telegramUserId = Number(tg.initDataUnsafe?.user?.id);
+  const allowedUserId = Number(params.get('allowed_user'));
+  if (params.get('access') !== '1' || !telegramUserId || telegramUserId !== allowedUserId) {
+    goTo('screen-access-denied');
+  } else if (params.get('mode') === 'admin' && telegramUserId === Number(params.get('allowed_user'))) {
     document.body.classList.add('admin-mode');
     goTo('screen-admin');
   } else if (params.get('screen') === 'found') onPartnerFound();
