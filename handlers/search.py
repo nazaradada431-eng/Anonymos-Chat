@@ -4,6 +4,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 import database as db
 from config import ADMIN_ID
+from handlers.menu_button import BTN_CANCEL, BTN_END, BTN_FIND, BTN_NEXT, app_keyboard
 
 router = Router()
 
@@ -21,6 +22,96 @@ def search_cancel_kb():
     kb = InlineKeyboardBuilder()
     kb.button(text="🚫 Отменить поиск", callback_data="cancel_search")
     return kb.as_markup()
+
+
+@router.message(F.text == BTN_FIND)
+async def find_partner_from_menu(message, bot: Bot):
+    user_id = message.from_user.id
+    if user_id != ADMIN_ID and await db.is_banned(user_id):
+        await message.answer("Доступ к чату ограничен модератором.")
+        return
+    user = await db.get_user(user_id)
+    if not user or not user["gender"] or not user["age"]:
+        await message.answer("Сначала пройди регистрацию: /start")
+        return
+    if user["status"] == "in_chat":
+        await message.answer("Ты уже в диалоге.", reply_markup=app_keyboard(user_id))
+        return
+    outcome, partner_id, _dialog_id = await db.enqueue_or_match(
+        user_id, user["gender"], user["age"]
+    )
+    if outcome == "in_chat":
+        await message.answer("Ты уже в диалоге.", reply_markup=app_keyboard(user_id))
+    elif outcome == "queued":
+        await message.answer("🔎 Ищем собеседника. Нажми «Отменить поиск», чтобы остановить.", reply_markup=app_keyboard(user_id))
+    else:
+        text = "✅ Собеседник найден! Можешь сразу писать сообщение."
+        await message.answer(text, reply_markup=app_keyboard(user_id))
+        await bot.send_message(partner_id, text, reply_markup=app_keyboard(partner_id))
+
+
+@router.message(F.text == BTN_CANCEL)
+async def cancel_search_from_menu(message):
+    user_id = message.from_user.id
+    await db.remove_from_queue(user_id)
+    await db.set_status(user_id, "registered")
+    await message.answer("Поиск отменён.", reply_markup=app_keyboard(user_id))
+
+
+@router.message(F.text == BTN_NEXT)
+async def find_next_from_menu(message, bot: Bot):
+    user_id = message.from_user.id
+    if user_id != ADMIN_ID and await db.is_banned(user_id):
+        await message.answer("Доступ к чату ограничен модератором.")
+        return
+    user = await db.get_user(user_id)
+    if not user or not user["gender"] or not user["age"]:
+        await message.answer("Сначала пройди регистрацию: /start")
+        return
+    if user["status"] == "in_chat" and user["current_dialog_id"]:
+        dialog = await db.get_dialog(user["current_dialog_id"])
+        if dialog and dialog["is_active"]:
+            partner_id = dialog["user2_id"] if dialog["user1_id"] == user_id else dialog["user1_id"]
+            await db.end_dialog(dialog["dialog_id"])
+            for participant_id in (user_id, partner_id):
+                await db.set_status(participant_id, "registered")
+                await db.set_current_dialog(participant_id, None)
+            try:
+                await bot.send_message(
+                    partner_id, "Собеседник завершил диалог и ищет нового.",
+                    reply_markup=app_keyboard(partner_id),
+                )
+            except Exception:
+                pass
+    user = await db.get_user(user_id)
+    outcome, partner_id, _dialog_id = await db.enqueue_or_match(
+        user_id, user["gender"], user["age"]
+    )
+    if outcome == "in_chat":
+        await message.answer("Не удалось начать поиск: сначала заверши текущий диалог.")
+    elif outcome == "queued":
+        await message.answer("🔎 Ищем нового собеседника. Поиск можно отменить кнопкой ниже.", reply_markup=app_keyboard(user_id))
+    else:
+        text = "✅ Новый собеседник найден! Можешь сразу писать сообщение."
+        await message.answer(text, reply_markup=app_keyboard(user_id))
+        await bot.send_message(partner_id, text, reply_markup=app_keyboard(partner_id))
+
+
+@router.message(F.text == BTN_END)
+async def end_chat_from_menu(message, bot: Bot):
+    user_id = message.from_user.id
+    user = await db.get_user(user_id)
+    if not user or user["status"] != "in_chat" or not user["current_dialog_id"]:
+        await message.answer("У тебя нет активного диалога.", reply_markup=app_keyboard(user_id))
+        return
+    dialog = await db.get_dialog(user["current_dialog_id"])
+    partner_id = dialog["user2_id"] if dialog["user1_id"] == user_id else dialog["user1_id"]
+    await db.end_dialog(dialog["dialog_id"])
+    for participant_id in (user_id, partner_id):
+        await db.set_status(participant_id, "registered")
+        await db.set_current_dialog(participant_id, None)
+    await message.answer("Диалог завершён.", reply_markup=app_keyboard(user_id))
+    await bot.send_message(partner_id, "Собеседник завершил диалог.", reply_markup=app_keyboard(partner_id))
 
 
 @router.callback_query(F.data == "find_partner")
