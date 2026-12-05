@@ -1,4 +1,5 @@
 import logging
+from html import escape
 
 from aiogram import F, Bot, Router
 from aiogram.fsm.context import FSMContext
@@ -9,6 +10,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 import database as db
 from config import ADMIN_ID
 from handlers.menu_button import app_keyboard
+from handlers.user_links import profile_link
 
 router = Router()
 
@@ -80,10 +82,9 @@ async def record_report(reporter_id: int, reason: str, details: str, bot: Bot) -
     reported = await db.get_user(reported_user_id)
 
     def user_label(user, uid):
-        handle = f"@{user['username']}" if user and user["username"] else "без username"
-        return f"{handle} (ID {uid})"
+        return f"{profile_link(uid, user['username'] if user else None)} (ID {uid})"
 
-    details_text = details.strip()[:700] or "не указаны"
+    details_text = escape(details.strip()[:700] or "не указаны")
     kb = InlineKeyboardBuilder()
     kb.button(text="Открыть переписку", callback_data=f"review_{dialog['dialog_id']}")
     kb.button(text="Отметить рассмотренной", callback_data=f"report_resolve_{report_id}")
@@ -100,6 +101,7 @@ async def record_report(reporter_id: int, reason: str, details: str, bot: Bot) -
             f"Подробности: {details_text}",
             reply_markup=kb.as_markup(),
             disable_web_page_preview=True,
+            parse_mode="HTML",
         )
     except Exception:
         logging.exception("Could not notify admin about report %s", report_id)
