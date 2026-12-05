@@ -23,11 +23,9 @@ def is_app_allowed(user_id: int) -> bool:
 
 
 def app_url(chat_id: int, screen: str = "menu") -> str:
-    params = {
-        "screen": screen,
-        "access": "1",
-        "allowed_user": str(chat_id),
-    }
+    params = {"screen": screen}
+    # Client-side access flags are intentionally omitted. The API validates
+    # signed Telegram initData and enforces ADMIN_ID for every moderation route.
     if APP_API_URL:
         params["api"] = APP_API_URL
     if chat_id == ADMIN_ID:
