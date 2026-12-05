@@ -15,14 +15,11 @@ router = Router()
 
 @router.message(Command("app"))
 async def open_app(message: Message, bot: Bot):
-    if not is_app_allowed(message.from_user.id):
-        await message.answer("Приложение доступно только пользователям из списка доступа.")
+    if message.from_user.id != ADMIN_ID:
+        await message.answer("Команда приложения доступна только администратору.")
         return
     await use_default_menu_button(bot, message.chat.id)
-    await message.answer(
-        "Нажми Open на клавиатуре под строкой ввода, чтобы открыть приложение.",
-        reply_markup=app_keyboard(message.chat.id),
-    )
+    await message.answer("Кнопка Open находится рядом с полем ввода.")
 
 
 @router.message(F.web_app_data)
